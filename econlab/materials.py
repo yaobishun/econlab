@@ -295,7 +295,9 @@ def inventory(pid,asset_ids=None):
                         if not name.endswith('.npy'):continue
                         with archive.open(name) as stream:
                             version=np.lib.format.read_magic(stream)
-                            shape,fortran,dtype=np.lib.format._read_array_header(stream,version)
+                            # Public header readers (the private _read_array_header was removed in NumPy 2.5).
+                            reader=np.lib.format.read_array_header_1_0 if version==(1,0) else np.lib.format.read_array_header_2_0
+                            shape,fortran,dtype=reader(stream)
                         row['variables'][name[:-4]]={'shape':list(shape),'dtype':str(dtype),'fortran_order':fortran}
                 row['inspection_note']='Array headers inspected without loading arrays or executing pickle payloads'
             elif s=='.json' and a['metadata']['size']<200000:row['preview']=a['text'][:8000]
