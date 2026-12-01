@@ -313,6 +313,36 @@ def review(pid,revision,reviewer,opinion):
     return summary(pid)
 
 
+PATCH_LOCKED={'id','preparation_task_id'}
+
+
+def patch(pid,changes,expected_revision,actor,reason):
+    """Apply a partial inventory edit: field updates by experiment ID and new experiments.
+
+    Unlisted experiments and coverage are carried over verbatim, so editing a few cases never
+    requires resubmitting (and risking overwriting) the whole document. Deleting experiments,
+    renaming IDs and touching host-owned fields are refused; the merged document then goes
+    through the same validation, version check and proof invalidation as a full save."""
+    if not isinstance(changes,dict) or set(changes)-{'update','add'}:raise ValueError('Inventory patch takes only update and add lists')
+    updates=changes.get('update',[]);additions=changes.get('add',[])
+    if not isinstance(updates,list) or not isinstance(additions,list) or not updates and not additions:raise ValueError('Inventory patch is empty')
+    plan=raw(pid)
+    if not plan or plan['revision']!=expected_revision:raise ValueError('Version conflict: experiment inventory changed')
+    doc=copy.deepcopy(plan['document']);byid={e['id']:e for e in doc['experiments']};touched=set()
+    for change in updates:
+        if not isinstance(change,dict) or change.get('id') not in byid:raise ValueError('Patch update must name an existing experiment ID')
+        if change['id'] in touched:raise ValueError('Each experiment may appear once per patch')
+        fields=set(change)-{'id'}
+        if not fields:raise ValueError('Patch update for '+change['id']+' changes nothing')
+        if fields&PATCH_LOCKED:raise ValueError('Experiment IDs and host-owned fields cannot be patched')
+        touched.add(change['id']);byid[change['id']].update({k:copy.deepcopy(v) for k,v in change.items() if k!='id'})
+    for new in additions:
+        if not isinstance(new,dict) or not new.get('id') or new['id'] in byid:raise ValueError('Added experiments need a new unique ID')
+        if set(new)&(PATCH_LOCKED-{'id'}):raise ValueError('Host-owned fields cannot be set on new experiments')
+        doc['experiments'].append(copy.deepcopy(new));byid[new['id']]=doc['experiments'][-1]
+    return save(pid,doc,expected_revision,actor,reason)
+
+
 def excluded(plan):
     return [{'id':e['id'],'name':e['name'],'exclusion_reason':e.get('exclusion_reason','')} for e in plan['document']['experiments'] if not e['required']] if plan else []
 

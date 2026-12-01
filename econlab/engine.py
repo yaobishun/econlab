@@ -234,6 +234,9 @@ def apply_actions(pid,actions):
             elif op=='update_experiment_plan' and identifier==pid:
                 import experiments
                 r=experiments.save(pid,payload,rev,'Codex',action['reason']);r['id']=pid
+            elif op=='patch_experiment_plan' and identifier==pid:
+                import experiments
+                r=experiments.patch(pid,payload,rev,'Codex',action['reason']);r['id']=pid
             else:raise ValueError('Unsupported action or outside current paper scope')
             outcomes.append({'op':op,'id':r['id'],'revision':r['revision'],'applied':True})
         except Exception as e:outcomes.append({'op':action.get('op'),'applied':False,'error':str(e)})
@@ -244,7 +247,11 @@ def chat(jid,pid,text,auto_apply):
         prompt='用户追问：'+text+'\n当前三个库的最新状态（版本号用于并发检查；旧消息不是最新状态）：\n'+store.encode(context(pid))+'\n请回复answer，并更新memory_summary保存研究约定。sources引用当前论文PDF页码与原文。需要查页时可依据已读页面记录。仅用户要求修改或有明确依据的纠正才提出actions，否则空列表。op支持update_paper/update_method/update_tool/create_method/create_tool。更新payload_json是字段补丁JSON；paper字段title/authors/year/version_label/doi/card；method为name/spec；tool为name/spec/code/language。spec/card必须提交完整对象保留未改字段，expected_revision为当前版本。不能改审核状态、验证状态、来源权限，不得自称已运行；代码写入后需人工审核及实际验证。允许依据论文编写实现；没有真实输入、独立参考和实际运行记录不得声称通过验证。'
         execution=catalog.session('paper_agent',pid)
         if execution['summary']:prompt+='\n本论文执行 Agent 的持续记忆（历史进度，最新状态以上述记录为准）：'+execution['summary']
-        prompt+='\n额外支持用户明确要求的清单修改：op=update_experiment_plan，entity_id=当前paper_id，expected_revision=project_memory.inventory_revision，payload_json是完整实验清单document。任何修改会使批量审核和旧证明失效，不能修改状态或声称通过。人工意见和待验收事项在统一project_memory中。'
+        prompt+=('\n额外支持用户明确要求的清单修改，entity_id=当前paper_id，expected_revision=project_memory.inventory_revision。'
+            '只改部分实验时用op=patch_experiment_plan，payload_json={"update":[{"id":既有实验ID,只列需要改的字段及新值}],"add":[新增实验的完整对象]}；'
+            '未列出的实验、排除记录和图表覆盖原样保留，不能借此删除实验、改ID或设置宿主字段。'
+            '只有需要删除实验或整体重排时才用op=update_experiment_plan，payload_json是完整实验清单document。'
+            '用户已明确确认修改时直接提交action，不要只给修订稿。任何修改会使批量审核和旧证明失效，不能修改状态或声称通过。人工意见和待验收事项在统一project_memory中。')
         answer=ask(jid,pid,prompt+'\n'+TOOL_CONTRACT,CHAT,kind='chat')
         refs=catalog.check_evidence(pid,answer['sources'],True)
         changes=apply_actions(pid,answer['actions']) if auto_apply else []

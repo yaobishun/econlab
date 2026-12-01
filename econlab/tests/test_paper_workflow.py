@@ -216,6 +216,41 @@ class PaperWorkflow(unittest.TestCase):
         self.assertFalse(experiments.exclusions_approved(experiments.raw(self.pid)))
         self.assertEqual(automation.scope(None,self.pid)['decision'],'blocked')
 
+    def test_inventory_patch_changes_only_listed_experiments(self):
+        saved=self.save();before=copy.deepcopy(saved['document'])
+        r=experiments.patch(self.pid,{'update':[{'id':'counterfactual','description':'Author code version phi=0.33','design':{'phi':0.33}}]},saved['revision'],'Tester','User decision')
+        self.assertEqual(r['revision'],saved['revision']+1)
+        after={e['id']:e for e in r['document']['experiments']};old={e['id']:e for e in before['experiments']}
+        self.assertEqual(after['counterfactual']['description'],'Author code version phi=0.33');self.assertEqual(after['counterfactual']['design'],{'phi':0.33})
+        self.assertEqual(after['baseline'],old['baseline'],'Unlisted experiments are carried over verbatim')
+        self.assertEqual(r['document']['coverage'],before['coverage'])
+        new={k:v for k,v in old['baseline'].items()};new.update(id='sensitivity',name='Sensitivity',figures=[],dependencies=[])
+        r2=experiments.patch(self.pid,{'add':[new]},r['revision'],'Tester','Add case')
+        self.assertEqual([e['id'] for e in r2['document']['experiments']],['baseline','counterfactual','sensitivity'])
+
+    def test_inventory_patch_refuses_unsafe_edits(self):
+        rev=self.save()['revision']
+        bad=[({'update':[{'id':'missing','name':'x'}]},'existing experiment'),({'update':[{'id':'baseline','preparation_task_id':'t'}]},'host-owned'),
+             ({'update':[{'id':'baseline'}]},'changes nothing'),({},'empty'),({'remove':['baseline']},'only update and add'),
+             ({'add':[{'id':'baseline','name':'dup'}]},'new unique ID'),({'update':[{'id':'baseline','status':'passed'}]},'host-owned')]
+        for changes,message in bad:
+            with self.assertRaisesRegex(ValueError,message):experiments.patch(self.pid,changes,rev,'Tester','Unsafe')
+        with self.assertRaisesRegex(ValueError,'Version conflict'):experiments.patch(self.pid,{'update':[{'id':'baseline','name':'B'}]},rev-1,'Tester','Stale')
+        self.assertEqual(experiments.raw(self.pid)['revision'],rev,'Refused patches leave the inventory unchanged')
+
+    def test_chat_patch_action_keeps_confirmed_exclusions(self):
+        doc=copy.deepcopy(self.doc);doc['experiments'][1].update(required=False,exclusion_reason='Cited external study')
+        plan=self.save(doc);experiments.review_exclusions(self.pid,plan['revision'],'Tester','Cited study')
+        action={'op':'patch_experiment_plan','entity_id':self.pid,'expected_revision':plan['revision'],'reason':'User asked',
+                'payload_json':json.dumps({'update':[{'id':'baseline','description':'Recalibrated to the archived code'}]})}
+        out=engine.apply_actions(self.pid,[action])
+        self.assertTrue(out[0]['applied'],out);self.assertEqual(out[0]['revision'],plan['revision']+1)
+        latest=experiments.raw(self.pid)
+        self.assertEqual(latest['document']['experiments'][0]['description'],'Recalibrated to the archived code')
+        self.assertTrue(experiments.exclusions_approved(latest),'Patching a required case keeps the exclusion confirmation')
+        stale=engine.apply_actions(self.pid,[action])
+        self.assertFalse(stale[0]['applied']);self.assertIn('Version conflict',stale[0]['error'])
+
     def test_large_reference_is_summarised_for_automatic_check_prompt(self):
         import automation
         grid=[[float(i*30+j) for j in range(900)] for i in range(900)]
