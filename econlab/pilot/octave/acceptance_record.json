@@ -1,0 +1,163 @@
+{
+  "paper": "Redding & Rossi-Hansberg (2017), Quantitative Spatial Economics, Annual Review of Economics, Sec. 3.9",
+  "solver": "author's solveHLwCtyOpen_E and helper functions, unmodified, run in GNU Octave 11.3.0",
+  "inputs": "a/fund (productivity draw) and dist (graydist^0.33) from author Grid30.mat; phi=0.375 run uses dist^(0.375/0.33)",
+  "archive_reproduction_phi_0.33": {
+    "passed": true,
+    "max_relative_error": 2.0001521612493894e-14,
+    "metrics": [
+      {
+        "field": "w",
+        "cells": 900,
+        "max_relative_error": 1.7716194829463232e-14,
+        "median_relative_error": 2.2870049666740884e-15,
+        "passed": true
+      },
+      {
+        "field": "L",
+        "cells": 900,
+        "max_relative_error": 4.362487024991517e-15,
+        "median_relative_error": 8.493456346818428e-16,
+        "passed": true
+      },
+      {
+        "field": "P",
+        "cells": 900,
+        "max_relative_error": 1.6846231456422893e-14,
+        "median_relative_error": 2.006901203479395e-15,
+        "passed": true
+      },
+      {
+        "field": "r",
+        "cells": 900,
+        "max_relative_error": 2.0001521612493894e-14,
+        "median_relative_error": 3.102260219392346e-15,
+        "passed": true
+      },
+      {
+        "field": "realwage",
+        "cells": 900,
+        "max_relative_error": 8.475509265604391e-16,
+        "median_relative_error": 1.8787019645901824e-16,
+        "passed": true
+      },
+      {
+        "field": "cw",
+        "cells": 900,
+        "max_relative_error": 4.760384637310711e-15,
+        "median_relative_error": 1.655999934840033e-15,
+        "passed": true
+      },
+      {
+        "field": "cL",
+        "cells": 900,
+        "max_relative_error": 6.293223211588708e-15,
+        "median_relative_error": 1.9170522752496116e-15,
+        "passed": true
+      },
+      {
+        "field": "cP",
+        "cells": 900,
+        "max_relative_error": 3.773772504792538e-15,
+        "median_relative_error": 1.4177567401723004e-15,
+        "passed": true
+      },
+      {
+        "field": "cr",
+        "cells": 900,
+        "max_relative_error": 1.0396084772394657e-14,
+        "median_relative_error": 2.581624185736792e-15,
+        "passed": true
+      },
+      {
+        "field": "crealwage",
+        "cells": 900,
+        "max_relative_error": 9.368934788916014e-16,
+        "median_relative_error": 3.383689490822777e-16,
+        "passed": true
+      },
+      {
+        "field": "ccw",
+        "cells": 900,
+        "max_relative_error": 1.7373730106683438e-14,
+        "median_relative_error": 8.164159205245867e-15,
+        "passed": true
+      },
+      {
+        "field": "ccL",
+        "cells": 900,
+        "max_relative_error": 6.975073977382833e-15,
+        "median_relative_error": 1.5856213494391998e-15,
+        "passed": true
+      },
+      {
+        "field": "ccP",
+        "cells": 900,
+        "max_relative_error": 1.7261150492191916e-14,
+        "median_relative_error": 8.267126185447175e-15,
+        "passed": true
+      },
+      {
+        "field": "ccr",
+        "cells": 900,
+        "max_relative_error": 1.8321909137671117e-14,
+        "median_relative_error": 7.088062760850507e-15,
+        "passed": true
+      },
+      {
+        "field": "ccrealwage",
+        "cells": 900,
+        "max_relative_error": 1.5057536467616692e-15,
+        "median_relative_error": 3.3461192150259294e-16,
+        "passed": true
+      }
+    ]
+  },
+  "welfare_gains_percent": {
+    "0.33": {
+      "external": {
+        "West": 0.2623033950879039,
+        "East": 0.1925181207272919
+      },
+      "internal": {
+        "West": 2.2953244194966027,
+        "East": 1.3174811888907678
+      }
+    },
+    "0.375": {
+      "external": {
+        "West": 0.22654240363717548,
+        "East": 0.16006561448855816
+      },
+      "internal": {
+        "West": 1.694321768495044,
+        "East": 0.9256602270669045
+      }
+    }
+  },
+  "paper_table1_percent": {
+    "external": {
+      "West": 0.2,
+      "East": 0.3
+    },
+    "internal": {
+      "West": 1.4,
+      "East": 2.3
+    }
+  },
+  "table1_cells_matched_after_rounding_to_1dp": {
+    "0.33": {
+      "as_labelled": 0,
+      "west_east_swapped": 3
+    },
+    "0.375": {
+      "as_labelled": 1,
+      "west_east_swapped": 1
+    }
+  },
+  "findings": [
+    "phi=0.33 (Helpman_E.m line 80) reproduces the archived baseline and both counterfactuals to floating-point precision.",
+    "The paper text (p.21) states phi=0.375; with phi=0.375 none of the four Table 1 cells match.",
+    "Table 1 matches the phi=0.33 results with West and East labels swapped in 3 of 4 cells; internal liberalization \"West 1.4%\" corresponds to 1.3175% (rounds to 1.3%)."
+  ]
+}
