@@ -171,6 +171,61 @@ class PaperWorkflow(unittest.TestCase):
         self.assertEqual(result['revision'],1);self.assertEqual(len(result['document']['experiments']),2)
         self.assertIn('Unknown experiment configuration fields',ask.call_args.args[2])
 
+    def test_inventory_batch_with_skipped_page_is_reaudited_automatically(self):
+        good=self.proposal();skipped=copy.deepcopy(good);skipped['pages_audited']=[]
+        with patch.object(engine,'ask',side_effect=[skipped,good,good]) as ask:result=workflow.plan(self.j['id'],self.pid)
+        self.assertEqual(len(result['document']['experiments']),2)
+        self.assertIn('遗漏页码[1]',ask.call_args_list[1].args[2])
+
+    def test_uncited_coverage_in_batch_is_reaudited_and_bad_cache_not_reused(self):
+        good=self.proposal();uncited=copy.deepcopy(good);uncited['coverage'][0]['evidence']=[]
+        with patch.object(engine,'ask',side_effect=[uncited,good,good]) as ask:result=workflow.plan(self.j['id'],self.pid)
+        self.assertEqual(len(result['document']['experiments']),2)
+        self.assertIn('缺少可核验的原文证据',ask.call_args_list[1].args[2])
+        workflow.checkpoint(self.j['id'],self.pid,'planning','cached',inventory_chunks={'0':uncited},inventory_basis=None,next_action='continue')
+        self.assertEqual(workflow._uncited(self.pid,uncited),['Table 1'])
+        self.assertEqual(workflow._uncited(self.pid,good),[])
+
+    def test_inventory_batch_still_incomplete_after_retries_stops(self):
+        skipped=self.proposal();skipped['pages_audited']=[]
+        with patch.object(engine,'ask',return_value=skipped) as ask:
+            with self.assertRaisesRegex(ValueError,'did not audit every requested inventory page'):workflow.plan(self.j['id'],self.pid)
+        self.assertEqual(ask.call_count,3)
+
+    def test_human_confirmed_exclusions_unblock_automatic_scope_until_scope_changes(self):
+        import automation
+        doc=copy.deepcopy(self.doc);ex=doc['experiments'][1];ex['required']=False;ex['exclusion_reason']='Cited external study; no author data'
+        self.save(doc);plan=experiments.raw(self.pid)
+        self.assertEqual(automation.scope(None,self.pid)['decision'],'blocked')
+        self.assertFalse(experiments.public_summary(self.pid)['exclusions_approved'])
+        with self.assertRaises(ValueError):experiments.review_exclusions(self.pid,plan['revision'],'','')
+        with self.assertRaises(ValueError):experiments.review_exclusions(self.pid,plan['revision']+1,'Tester','ok')
+        experiments.review_exclusions(self.pid,plan['revision'],'Tester','Cited study, not reproducible from author package')
+        summary=experiments.public_summary(self.pid)
+        self.assertTrue(summary['exclusions_approved']);self.assertEqual([e['id'] for e in summary['excluded_items']],['counterfactual'])
+        self.assertFalse(summary['approved'],'Exclusion confirmation must not count as full inventory approval')
+        packets=[]
+        with patch.object(automation,'inspect',side_effect=lambda *a,**k:packets.append(a[5]) or {'decision':'accept'}):
+            self.assertEqual(automation.scope(None,self.pid)['decision'],'accept')
+        self.assertEqual(packets[0]['human_confirmed_exclusions']['items'][0]['id'],'counterfactual')
+        redesigned=experiments.raw(self.pid)['document'];redesigned['experiments'][0]['description']='Required case redesigned by the user'
+        self.save(redesigned)
+        self.assertTrue(experiments.exclusions_approved(experiments.raw(self.pid)),'Editing a required experiment must not void the exclusion confirmation')
+        changed=experiments.raw(self.pid)['document'];changed['experiments'][1]['exclusion_reason']='A different reason'
+        self.save(changed)
+        self.assertFalse(experiments.exclusions_approved(experiments.raw(self.pid)))
+        self.assertEqual(automation.scope(None,self.pid)['decision'],'blocked')
+
+    def test_large_reference_is_summarised_for_automatic_check_prompt(self):
+        import automation
+        grid=[[float(i*30+j) for j in range(900)] for i in range(900)]
+        big=catalog.add_asset(self.pid,'big-ref.json',json.dumps({'dist':grid,'label':'km'}).encode(),'reference')
+        view=automation.reference_view(catalog.asset(big['id']))
+        self.assertFalse(view['complete']);self.assertLessEqual(len(store.encode(view)),20000)
+        self.assertEqual(view['structure']['keys']['dist']['dims'],[900,900]);self.assertEqual(view['structure']['keys']['dist']['max'],float(899*30+899))
+        small=automation.reference_view(catalog.asset(self.ref1['id']))
+        self.assertTrue(small['complete']);self.assertEqual(small['text'],'{"y":100}')
+
     def test_inventory_resume_preserves_completed_page_audit(self):
         good=self.proposal()
         with patch.object(engine,'ask',side_effect=[good,ValueError('quota exceeded')]):

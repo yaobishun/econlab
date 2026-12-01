@@ -139,11 +139,25 @@ def search(pid,query,check=lambda:None,refresh=False):
         except Exception as exc:check();errors.append(provider+': '+str(exc)[:300])
     receipt={'query':query,'results':[],'errors':errors,'retrieved':store.now()};event(pid,'search_engine',receipt);return receipt
 
+ARCHIVES=('.zip','.rar','.gz','.tgz','.tar')
+
+def unpack_pending(pid,check=lambda:None):
+    """Register members of every not-yet-inspected archive (uploads and downloads) as assets.
+
+    Archive members must exist as host assets before they can be frozen as inputs or
+    independent references; reading them only inside an agent workspace is not enough."""
+    unpacked=[]
+    for a in catalog.get('paper',pid)['assets']:
+        if PurePosixPath(a['name']).suffix.lower() in ARCHIVES and a['metadata'].get('archive_inspection_version',0)<3:
+            try:unpacked+=unpack(pid,a,check);annotate(a['id'],archive_inspected=True,archive_inspection_version=3)
+            except Exception as exc:check();event(pid,'archive_gap',{'asset_id':a['id'],'error':str(exc)})
+    return unpacked
+
 def unpack(pid,asset,check=lambda:None):
     """Inspect archive members; never execute installation scripts or trust paths."""
     root=catalog.asset_path(asset['id']);s=root.suffix.lower()
     if s not in ('.zip','.rar','.gz','.tgz','.tar'):return []
-    result=[];total=0
+    result=[];total=0;originals={a['sha256'] for a in catalog.get('paper',pid)['assets'] if a['role']=='original'}
     def accept(name,content):
         nonlocal total
         check();p=PurePosixPath(name.replace('\\','/'))
@@ -153,7 +167,13 @@ def unpack(pid,asset,check=lambda:None):
         if len(content)>store.MAX_FILE:raise ValueError('Archive member exceeds 50 MB')
         total+=len(content)
         if total>MAX_EXPANDED or len(result)>=600:raise ValueError('Archive expansion limit reached')
-        a=catalog.add_asset(pid,p.name,content,role_for(p.name,content))
+        if hashlib.sha256(content).hexdigest() in originals:
+            event(pid,'archive_member_skipped',{'asset_id':asset['id'],'path':str(p),'reason':'identical to the original paper PDF'});return
+        role=role_for(p.name,content)
+        # Replication packages ship figures, slides and manuals as PDFs; only appendix-named
+        # PDFs widen the paper's audited scope.
+        if role=='appendix' and not catalog.appendix_like(p.name):role='other'
+        a=catalog.add_asset(pid,p.name,content,role)
         annotate(a['id'],archive_asset=asset['id'],archive_path=str(p),source_url=asset['metadata'].get('requested_url') or asset['metadata'].get('source_url'),provenance='downloaded_archive')
         result.append(a['id'])
     if s=='.zip':

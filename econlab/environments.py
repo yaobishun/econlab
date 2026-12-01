@@ -10,7 +10,13 @@ def available():
     """Read-only discovery; installation does not imply an available license."""
     import runner
     value={'python':{'executable':sys.executable,'version':sys.version},'matlab':{'installed':False,'license_checked':False}}
-    try:value['matlab'].update(installed=True,executable=runner._matlab())
+    try:
+        exe=runner._matlab();value['matlab'].update(installed=True,executable=exe,engine=runner.matlab_engine(exe))
+        if value['matlab']['engine']=='octave':
+            value['matlab']['note']=('MATLAB-language tools run on GNU Octave, not MATLAB. Write Octave-compatible code: '
+                'avoid MATLAB-only classes/functions (string arrays "...", table, App/Live features) and toolbox-only functions; '
+                'declare every non-core function in environment.matlab_functions so availability is checked. '
+                'The host saves .mat output in MAT v7 format.')
     except ValueError:pass
     return value
 
@@ -55,11 +61,20 @@ def prepare(tool_id,check=lambda:None):
     try:
         check()
         if tool['language']=='matlab':
-            from runner import _matlab
-            exe=_matlab();expr="disp(['ECONLAB_MATLAB ' version]); products=ver; disp(products);"
-            for name in config['toolboxes']:expr+="assert(any(strcmpi({products.Name},'"+name+"')),'Required MATLAB product is unavailable: "+name+"');"
-            for name in config['matlab_functions']:expr+="assert(~isempty(which('"+name+"')),'Required MATLAB function is unavailable: "+name+"');"
-            command=[exe,'-batch',expr]
+            from runner import _matlab,matlab_engine,matlab_command
+            exe=_matlab()
+            if matlab_engine(exe)=='octave':
+                # Octave has no MATLAB toolbox products, so names cannot be verified; required
+                # functions are still checked, and the unverified toolboxes stay on record.
+                expr="disp(['ECONLAB_OCTAVE ' version]);"
+                for name in config['matlab_functions']:expr+="assert(exist('"+name+"')>0,'Required function is unavailable in Octave: "+name+"');"
+                result['engine']='octave';result['toolboxes_unverified']=config['toolboxes']
+            else:
+                expr="disp(['ECONLAB_MATLAB ' version]); products=ver; disp(products);"
+                for name in config['toolboxes']:expr+="assert(any(strcmpi({products.Name},'"+name+"')),'Required MATLAB product is unavailable: "+name+"');"
+                for name in config['matlab_functions']:expr+="assert(~isempty(which('"+name+"')),'Required MATLAB function is unavailable: "+name+"');"
+                result['engine']='matlab'
+            command=matlab_command(exe,expr)
         else:
             exe=sys.executable
             if config['requirements']:

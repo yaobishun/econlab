@@ -92,10 +92,7 @@ def acquire(jid,pid,options):
     elif options.get('retry_failed',not options.get('repair',False)):
         urls += [u['url'] for u in materials.state(pid)['urls'] if u['status']=='failed'][:8]
     # Unpack user uploads as well as downloaded packages; receipts are idempotent.
-    for a in catalog.get('paper',pid)['assets']:
-        if Path(a['name']).suffix.lower() in ('.zip','.rar','.gz','.tgz','.tar') and a['metadata'].get('archive_inspection_version',0)<3:
-            try:materials.unpack(pid,a,check);materials.annotate(a['id'],archive_inspected=True,archive_inspection_version=3)
-            except Exception as exc:check();materials.event(pid,'archive_gap',{'asset_id':a['id'],'error':str(exc)})
+    materials.unpack_pending(pid,check)
     for url in list(dict.fromkeys(urls))[:12]:
         checkpoint(jid,pid,'downloading','下载并检查复现材料',current_url=url)
         try:receipts.append(materials.fetch(pid,url,check,options.get('retry_failed',True)))

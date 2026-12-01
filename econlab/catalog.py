@@ -13,6 +13,11 @@ import store
 METHOD_FIELDS=('problem','assumptions','mechanisms','equations','steps','data_requirements','scope','inputs','outputs','limitations','rationale')
 CARD_FIELDS=('research_question','method','assumptions','mechanisms','equations','steps','data_requirements','scope','findings','limitations','rationale','model_sources')
 ROLES={'original','appendix','data','code','reference','derivation','other'}
+APPENDIX_NAME=re.compile(r'append|supplement|online[ _-]?material|附录|补充材料',re.I)
+
+def appendix_like(name):
+    """Whether a PDF found inside a package is named as a paper appendix (vs. figures, slides, manuals)."""
+    return bool(APPENDIX_NAME.search(Path(name).stem))
 TYPES={'paper':'papers','method':'methods','tool':'tools'}
 
 

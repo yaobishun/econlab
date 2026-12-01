@@ -321,6 +321,7 @@ class Task:
 def prepare(jid,pid,options=None):
     import engine,reproduction
     task=Task(jid,pid,options);task.progress('inspecting','Codex 执行 Agent 开始检查本论文工作区',gaps=[])
+    materials.unpack_pending(pid,task.check)
     try:
         # A single native turn contains repeated actual tool calls and repairs.
         result=engine.ask(jid,pid,task.prompt(),RESULT,kind='execution_agent',task=task.configuration())

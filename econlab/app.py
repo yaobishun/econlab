@@ -15,10 +15,15 @@ async def lifespan(app):
     bridge.close()
 app=FastAPI(title='EconLab 三库研究工作台',lifespan=lifespan)
 
+LOCAL_HOSTS=('127.0.0.1','localhost','testserver','[::1]')
+# Extra hostnames for a deployment behind an authenticating reverse proxy,
+# e.g. ECONLAB_ALLOWED_HOSTS=203.0.113.5,econlab.example.org
+ALLOWED_HOSTS=LOCAL_HOSTS+tuple(h.strip().lower() for h in os.environ.get('ECONLAB_ALLOWED_HOSTS','').split(',') if h.strip())
+
 @app.middleware('http')
 async def local_guard(request,call_next):
     host=request.headers.get('host','').split(':')[0].lower()
-    if host not in ('127.0.0.1','localhost','testserver','[::1]'):return JSONResponse({'detail':'Local access only'},403)
+    if host not in ALLOWED_HOSTS:return JSONResponse({'detail':'Local access only'},403)
     if request.method not in ('GET','HEAD','OPTIONS'):
         origin=request.headers.get('origin')
         if origin and origin not in ('http://'+request.headers.get('host',''),'https://'+request.headers.get('host','')):return JSONResponse({'detail':'Cross-origin writes blocked'},403)
@@ -181,6 +186,10 @@ def edit_experiments(pid:str,body:dict):
 def review_experiments(pid:str,body:dict):
     import experiments
     return experiments.review(pid,body['revision'],body.get('reviewer',''),body.get('opinion',''))
+@app.post('/api/papers/{pid}/experiments/exclusions/review')
+def review_exclusions(pid:str,body:dict):
+    import experiments
+    return experiments.review_exclusions(pid,body['revision'],body.get('reviewer',''),body.get('opinion',''))
 
 @app.get('/api/papers/{pid}/experiments/history')
 def experiment_history(pid:str):
@@ -189,6 +198,7 @@ def experiment_history(pid:str):
     with store.db() as c:
         return {'revisions':[dict(r)|{'document':store.decode(r['document'])} for r in c.execute('SELECT * FROM experiment_plan_history WHERE paper_id=? ORDER BY revision DESC',(pid,))],
                 'approvals':[dict(r) for r in c.execute('SELECT * FROM experiment_approvals WHERE paper_id=? ORDER BY created DESC',(pid,))],
+                'exclusion_approvals':[dict(r)|{'excluded':store.decode(r['excluded'])} for r in c.execute('SELECT * FROM exclusion_approvals WHERE paper_id=? ORDER BY created DESC',(pid,))],
                 'qualitative_checks':[dict(r) for r in c.execute('SELECT * FROM qualitative_checks WHERE paper_id=? ORDER BY created DESC',(pid,))],
                 'automatic_checks':automation.history(pid)}
 

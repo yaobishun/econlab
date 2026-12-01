@@ -1,5 +1,7 @@
 param([int]$Port = 8765, [switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
+# Local health checks must not wait for system proxy auto-detection, which can exceed the timeouts below.
+[System.Net.WebRequest]::DefaultWebProxy = [System.Net.GlobalProxySelection]::GetEmptyWebProxy()
 $appRoot = $PSScriptRoot
 $stateRoot = Join-Path $appRoot '.local'
 New-Item -ItemType Directory -Path $stateRoot -Force | Out-Null
@@ -34,7 +36,7 @@ $ready = $false
 for ($attempt = 0; $attempt -lt 90; $attempt++) {
     if ($serverProcess.HasExited) { throw "EconLab stopped. Read $stateRoot\server-error.log" }
     try {
-        $response = Invoke-RestMethod "$url/api/bootstrap" -TimeoutSec 1
+        $response = Invoke-RestMethod "$url/api/bootstrap" -TimeoutSec 3
         if ($response.data_path -eq $stateRoot) { $ready = $true; break }
     } catch {}
     Start-Sleep -Milliseconds 500

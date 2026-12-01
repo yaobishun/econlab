@@ -20,6 +20,9 @@ def init():
         CREATE TABLE IF NOT EXISTS experiment_approvals(
           id TEXT PRIMARY KEY, paper_id TEXT REFERENCES papers(id) ON DELETE CASCADE,
           revision INTEGER, binding TEXT, reviewer TEXT, opinion TEXT, created TEXT);
+        CREATE TABLE IF NOT EXISTS exclusion_approvals(
+          id TEXT PRIMARY KEY, paper_id TEXT REFERENCES papers(id) ON DELETE CASCADE,
+          revision INTEGER, binding TEXT, excluded TEXT, reviewer TEXT, opinion TEXT, created TEXT);
         CREATE TABLE IF NOT EXISTS experiment_attempts(
           id TEXT PRIMARY KEY, paper_id TEXT REFERENCES papers(id) ON DELETE CASCADE,
           experiment_id TEXT, plan_revision INTEGER, signature TEXT, status TEXT,
@@ -200,7 +203,14 @@ def normalize(pid,document):
 
 def appendix_bindings(pid):
     import fitz
-    with store.db() as c:assets=[dict(r) for r in c.execute("SELECT id,sha256 FROM assets WHERE paper_id=? AND role='appendix'",(pid,))]
+    with store.db() as c:
+        # A byte-identical copy of the original PDF (e.g. shipped inside a replication archive)
+        # is not an appendix: auditing it again would duplicate the whole inventory.
+        original={r[0] for r in c.execute("SELECT sha256 FROM assets WHERE paper_id=? AND role='original'",(pid,))}
+        assets=[dict(r) for r in c.execute("SELECT id,sha256,name,metadata FROM assets WHERE paper_id=? AND role='appendix'",(pid,)) if r['sha256'] not in original]
+    # PDFs unpacked from a replication archive count only when named as appendices
+    # (earlier versions registered every archive PDF, e.g. result plots, as an appendix).
+    assets=[{'id':a['id'],'sha256':a['sha256']} for a in assets if not store.decode(a['metadata'],{}).get('archive_path') or catalog.appendix_like(a['name'])]
     rows=[]
     for a in assets:
         try:
@@ -301,6 +311,53 @@ def review(pid,revision,reviewer,opinion):
         c.execute('INSERT INTO experiment_approvals VALUES(?,?,?,?,?,?,?)',(store.uid(),pid,revision,stamp,reviewer,opinion,store.now()))
     remember(pid,event={'kind':'batch_review','revision':revision,'reviewer':reviewer,'opinion':opinion})
     return summary(pid)
+
+
+def excluded(plan):
+    return [{'id':e['id'],'name':e['name'],'exclusion_reason':e.get('exclusion_reason','')} for e in plan['document']['experiments'] if not e['required']] if plan else []
+
+
+def review_exclusions(pid,revision,reviewer,opinion):
+    """Human confirmation of the excluded items only, bound to the scientific scope.
+
+    Unlike the full inventory review this does not require every case to be prepared,
+    so automatic preparation can continue; any change to the excluded items, their reasons
+    or the set of required experiments voids it (see exclusion_binding). Numeric acceptance
+    of every required experiment is unaffected."""
+    plan=raw(pid)
+    if not plan or plan['revision']!=revision:raise ValueError('Version conflict: reload experiment inventory')
+    if not reviewer.strip() or not opinion.strip():raise ValueError('Record reviewer and the reason the exclusions are acceptable')
+    items=excluded(plan)
+    if not items:raise ValueError('No excluded experiments to confirm')
+    if not any(e['required'] for e in plan['document']['experiments']):raise ValueError('At least one experiment must remain required')
+    if any(not e['exclusion_reason'].strip() for e in items):raise ValueError('Every excluded experiment needs a recorded reason')
+    stamp=exclusion_binding(plan)
+    with store.db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        current=c.execute('SELECT revision FROM experiment_plans WHERE paper_id=?',(pid,)).fetchone()
+        if not current or current[0]!=revision:raise ValueError('Version conflict during exclusion approval')
+        c.execute('INSERT INTO exclusion_approvals VALUES(?,?,?,?,?,?,?,?)',(store.uid(),pid,revision,stamp,store.encode(items),reviewer,opinion,store.now()))
+    remember(pid,event={'kind':'exclusion_review','revision':revision,'reviewer':reviewer,'opinion':opinion,'excluded':len(items)})
+    return summary(pid)
+
+
+def exclusion_binding(plan):
+    """What a human confirms when excluding items: which items are excluded and why, and which remain required.
+
+    Design edits to required experiments do not void it; adding, removing, excluding or
+    re-including an experiment, or changing an excluded item's description, evidence or reason does."""
+    keys=('id','name','kind','description','evidence','exclusion_reason')
+    doc=plan['document']
+    return store.digest({'required':sorted(e['id'] for e in doc['experiments'] if e['required']),
+        'excluded':[{k:e.get(k) for k in keys} for e in doc['experiments'] if not e['required']]})
+
+
+def exclusions_approved(plan):
+    """True when the plan has no exclusions, or a human confirmed exactly the current exclusions."""
+    if not plan or not excluded(plan):return True
+    try:stamp=exclusion_binding(plan)
+    except (ValueError,OSError):return False
+    with store.db() as c:return bool(c.execute('SELECT 1 FROM exclusion_approvals WHERE paper_id=? AND binding=?',(plan['paper_id'],stamp)).fetchone())
 
 
 def preflight(plan,experiment_id=None):
@@ -437,6 +494,7 @@ def public_summary(pid):
     for e in result['experiments']:
         e['result']={k:v for k,v in e['result'].items() if k in ('run_id','status','error','comparison','curve_comparison','finished')}
         e['attempts']=[{k:a[k] for k in ('id','status','run_id','plan_revision','created','updated')} for a in e.get('attempts',[])]
+    plan=raw(pid);result['excluded_items']=excluded(plan);result['exclusions_approved']=exclusions_approved(plan)
     return result
 
 

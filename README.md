@@ -21,7 +21,8 @@
 
 - Windows，Python 3.11 或以上版本。
 - 已安装 Codex CLI，并有可用的 Codex / ChatGPT 登录账户及额度。
-- MATLAB 为可选依赖，仅运行 MATLAB 工具时需要，以及对应工具要求的工具箱。
+- MATLAB 为可选依赖，仅运行 MATLAB 工具时需要，以及对应工具要求的工具箱。未安装 MATLAB 时自动改用 GNU Octave（`octave-cli`，可用 `ECONLAB_OCTAVE` 指定路径）；Octave 没有 MATLAB 工具箱，环境检测只核对所需函数，工具箱要求记为未核实。
+- 运行 EconLab 时请退出 Codex 桌面版：两者共用 `~/.codex`，桌面版打开 EconLab 的会话后会占用写入锁，导致任务报 `already has an active writer`。
 
 Codex CLI 可通过 npm 安装，使用此方式需先安装 Node.js：
 
@@ -124,7 +125,7 @@ econlab/
 ├── automation.py                   # 自动检查与版本绑定，不冒充人工审核
 ├── sandbox_runtime.py              # Codex 命令沙箱中的正式计算
 ├── reproduction.py                 # 复现准备、审核与验证流程
-├── runner.py / environments.py     # Python / MATLAB 执行与依赖环境
+├── runner.py / environments.py     # Python / MATLAB（或 Octave）执行与依赖环境
 ├── static/                         # 网页界面
 ├── tests/                          # 自动化测试
 └── tools/                          # 隔离验证、浏览器检查与源码打包脚本

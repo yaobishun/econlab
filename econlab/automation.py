@@ -23,6 +23,36 @@ def binding(kind,record):
     if kind=='method':return store.digest({k:record[k] for k in ('id','revision','spec','sources','review_status')})
     raise ValueError('Unknown automatic check kind')
 
+REFERENCE_TEXT_LIMIT=64000
+
+def _shape(value,depth=0):
+    """Compact structural summary of decoded JSON: nested list dimensions, numeric range, dict keys."""
+    if isinstance(value,dict):
+        return {'type':'object','keys':{k:_shape(v,depth+1) for k,v in list(value.items())[:60]} if depth<3 else len(value),**({'omitted_keys':len(value)-60} if len(value)>60 else {})}
+    if isinstance(value,list):
+        dims=[];cur=value
+        while isinstance(cur,list):
+            dims.append(len(cur));cur=cur[0] if cur else None
+        flat=[];stack=[value]
+        while stack and len(flat)<2_000_000:
+            item=stack.pop()
+            if isinstance(item,list):stack.extend(item)
+            elif isinstance(item,(int,float)) and not isinstance(item,bool):flat.append(item)
+        out={'type':'array','dims':dims}
+        if flat:out.update(numeric_count=len(flat),min=min(flat),max=max(flat))
+        elif value and not isinstance(cur,(int,float)):out['element']=_shape(cur,depth+1)
+        return out
+    return {'type':type(value).__name__,'value':value} if isinstance(value,(int,float,bool)) or value is None or len(str(value))<=200 else {'type':'string','length':len(value)}
+
+def reference_view(reference):
+    """Reference record for a model prompt; large files are summarised so the prompt stays bounded."""
+    view={k:reference[k] for k in ('id','name','sha256','metadata')};text=reference.get('text') or ''
+    if len(text)<=REFERENCE_TEXT_LIMIT:return view|{'text':text,'complete':True}
+    try:structure=_shape(json.loads(text))
+    except ValueError:structure=None
+    return view|{'text':text[:8000],'complete':False,'total_chars':len(text),**({'structure':structure} if structure else {}),
+        'preview_note':'参考文件过大，仅提供结构摘要与开头预览；完整不可变文件由宿主逐元素验收，不能据预览推断其余数值。'}
+
 def reports(artifacts):
     result=[];seen=set();budget=64000
     for artifact in artifacts:
@@ -139,7 +169,7 @@ def plan(jid,pid):
     # Host preflight is shared with manual mode; it never compares against a
     # fabricated output, changes tolerances, or grants numeric acceptance.
     experiments.preflight(inventory)
-    if any(not e['required'] for e in inventory['document']['experiments']):
+    if not experiments.exclusions_approved(inventory):
         return {'decision':'blocked','issues':['排除实验需要人工确认其理由'],'summary':'自动模式不会自行批准删减必验范围'}
     stamp=experiments.binding(inventory)
     with store.db() as c:
@@ -194,12 +224,15 @@ def scope(jid,pid):
     inventory=experiments.raw(pid);p=experiments._paper(pid)
     if not p['coverage'].get('completed') or inventory['document']['pages_audited']!=list(range(1,p['page_count']+1)):raise ValueError('Scope needs complete page audit')
     if inventory['document'].get('appendices',[])!=experiments.appendix_bindings(pid):raise ValueError('Scope appendices changed')
-    if any(not e['required'] for e in inventory['document']['experiments']):return {'decision':'blocked','issues':['排除实验需要人工确认'],'summary':'不能自动缩减必验范围'}
+    if not experiments.exclusions_approved(inventory):return {'decision':'blocked','issues':['排除实验需要人工确认'],'summary':'不能自动缩减必验范围；请在清单页人工确认排除项'}
     stamp=experiments.scope_binding(inventory)
     with store.db() as c:notes=[dict(r) for r in c.execute('SELECT page,visual_notes FROM pages WHERE paper_id=? ORDER BY page',(pid,))]
     counts={'experiments':len(inventory['document']['experiments']),'unique_ids':len({e['id'] for e in inventory['document']['experiments']}),'required':sum(e['required'] for e in inventory['document']['experiments'])}
     packet={'kind':'scope','authoritative_host_counts':counts,'experiment_ids':[e['id'] for e in inventory['document']['experiments']],'instruction':'此阶段只核对完整实验范围、目标含义、情景与图表覆盖，允许材料未获取、代码未准备。单位、输入或参考附件待准备是后续逐项检查的职责，已明确列入清单及缺口时不应当作范围遗漏。数量与唯一ID以authoritative_host_counts为准；若认为遗漏，请指出具体论文实验和原文，不要用手数长列表推翻宿主计数。实验数据、代码、环境和参考将在各实验运行前逐项检查。不得因待准备项而拒绝明确完整的范围，也不能删除难做项。',
         'inventory':inventory,'original_page_notes':notes}
+    if experiments.excluded(inventory):
+        packet['human_confirmed_exclusions']={'items':experiments.excluded(inventory),
+            'note':'这些项目由用户人工确认排除（理由已记录，绑定当前范围版本）。它们仍在清单中，不算范围遗漏，也不要求恢复为必验；只核对必验项目的范围是否完整、是否有遗漏的本文计算实验。'}
     return inspect(jid,pid,'scope',pid,stamp,packet,lambda:experiments.scope_binding(experiments.raw(pid)))
 
 
@@ -220,6 +253,6 @@ def experiment(jid,pid,eid):
         if catalog.asset_path(item['id']).suffix.lower()=='.json' and asset['metadata']['size']<=64000:
             item['content']=catalog.asset_path(item['id']).read_text(encoding='utf-8-sig');item['content_complete']=True
     packet={'kind':'experiment','actual_case_input_materials':inputs,'preparation_reports':reports(artifacts),'scope_binding':experiments.scope_binding(inventory),'experiment':e,
-        'tool':{k:v for k,v in catalog.get('tool',e['tool_id']).items() if k in ('id','name','code','language','spec','revision','method_id')},'reference':{k:reference[k] for k in ('id','name','sha256','metadata','text')},
+        'tool':{k:v for k,v in catalog.get('tool',e['tool_id']).items() if k in ('id','name','code','language','spec','revision','method_id')},'reference':reference_view(reference),
         'instruction':'只检查当前实验的冻结输入、参数、参考来源、单位、字段与依赖，不要求其他未轮到的实验准备好。不能改变范围或放宽验收；正式计算随后由宿主执行。若实验含publication_precision，这是用户明确授权并由宿主记录的逐元素发表精度规则；核对所引表格的显示位数，保留原始误差，不要求Agent修改代码或参考来消除该舍入差异。Agent不得自行新增或更改此规则。'}
     return inspect(jid,pid,'experiment',pid+':'+eid,stamp,packet,lambda:experiments.case_binding(experiments.raw(pid),next(v for v in experiments.raw(pid)['document']['experiments'] if v['id']==eid)))

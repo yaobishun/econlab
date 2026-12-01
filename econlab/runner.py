@@ -109,13 +109,36 @@ def compare(actual,reference,fields,zero_tolerance=None,publication_precision=No
             'threshold':'every nonzero element: relative error strictly < 10%'+('; explicitly authorized elements may use the paper rounding interval' if publication_precision else ''),
             'publication_precision_acceptance_count':sum(len(r.get('publication_precision_acceptances',[])) for r in report),'metrics':report}
 
+def _octave():
+    """GNU Octave CLI used when MATLAB is unavailable (ECONLAB_OCTAVE overrides discovery)."""
+    path=os.environ.get('ECONLAB_OCTAVE') or shutil.which('octave-cli')
+    if not path and os.name=='nt':
+        roots=[Path('C:/Program Files/GNU Octave'),*(Path(d+':/') for d in 'CDEFGH')]
+        for root in roots:
+            try:choices=sorted(root.glob('Octave-*/mingw64/bin/octave-cli.exe'),reverse=True)
+            except OSError:continue
+            if choices:path=str(choices[0]);break
+    return path if path and Path(path).is_file() else None
+
 def _matlab():
+    """Executable for MATLAB-language tools: MATLAB if present, otherwise GNU Octave."""
     path=os.environ.get('ECONLAB_MATLAB') or shutil.which('matlab')
     if not path and os.name=='nt':
         choices=sorted(Path('C:/Program Files/MATLAB').glob('R*/bin/matlab.exe'),reverse=True)
         if choices:path=str(choices[0])
-    if not path or not Path(path).is_file():raise ValueError('MATLAB is required for this tool; set ECONLAB_MATLAB to matlab.exe')
+    if not path or not Path(path).is_file():path=_octave()
+    if not path:raise ValueError('MATLAB or GNU Octave is required for this tool; set ECONLAB_MATLAB to matlab.exe or ECONLAB_OCTAVE to octave-cli.exe')
     return path
+
+def matlab_engine(path):
+    return 'octave' if 'octave' in Path(path).name.lower() else 'matlab'
+
+def matlab_command(path,expr):
+    """Batch command for a MATLAB-language expression on either engine."""
+    if matlab_engine(path)=='octave':
+        # Octave saves its own text format by default; tools must emit a MAT v7 file for loadmat.
+        return [path,'--quiet','--norc','--no-history','--eval',"save_default_options('-mat7-binary'); "+expr]
+    return [path,'-batch',expr]
 
 def cancelled(paper_id):
     with LOCK:
@@ -212,7 +235,7 @@ def execute(tool_id,values,validation=False,paper_id=None,experiment=None):
             if mode not in ('file','json'):raise ValueError('MATLAB request_mode must be file or json')
             argument=store.encode(payload).replace("'","''") if mode=='json' else q(request)
             expr="addpath('"+q(root)+"'); "+entry+"('"+q(copied[spec['input_asset']])+"','"+argument+"','"+q(output)+"');"
-            cmd=[_matlab(),'-batch',expr]
+            cmd=matlab_command(_matlab(),expr)
         else:
             (root/'tool.py').write_text(tool['code'],encoding='utf-8')
             host="import json;from pathlib import Path;from tool import run;v=run(json.loads(Path('request.json').read_text(encoding='utf-8')),Path.cwd());Path('result.json').write_text(json.dumps(v,allow_nan=False),encoding='utf-8')"
@@ -221,6 +244,7 @@ def execute(tool_id,values,validation=False,paper_id=None,experiment=None):
         env={k:v for k,v in os.environ.items() if not any(t in k.upper() for t in ('API_KEY','TOKEN','SECRET','PASSWORD'))}
         import environments
         result['runtime']={'language':tool['language'],'executable':cmd[0],'python_version':sys.version if tool['language']=='python' else None,'environment':environments.status(tool)}
+        if tool['language']=='matlab':result['runtime']['engine']=matlab_engine(cmd[0])
         flags={'creationflags':subprocess.CREATE_NO_WINDOW} if os.name=='nt' else {}
         if tool['review_status']!='confirmed':
             from sandbox_runtime import Command

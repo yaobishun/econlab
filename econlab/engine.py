@@ -193,6 +193,8 @@ def import_workflow(jid,pid,resume=False,complete=True):
     return result
 
 def attachment_workflow(jid,pid,names):
+    import materials
+    names=names+[catalog.asset(a)['name'] for a in materials.unpack_pending(pid,lambda:gate(jid,pid))]
     paper=catalog.get('paper',pid)
     if paper['coverage'].get('completed'):
         import reproduction

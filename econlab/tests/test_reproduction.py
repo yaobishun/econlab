@@ -49,6 +49,18 @@ class ReproductionWorkflow(unittest.TestCase):
    commands.append(cmd);savemat(Path(kwargs['cwd'])/'result.mat',{'y':[[8]]});return SimpleNamespace(pid=12345,wait=lambda timeout:0)
   with patch.object(runner,'_matlab',return_value='stub-matlab'),patch.object(runner.subprocess,'Popen',side_effect=process):result=runner.execute(t['id'],{},True)
   self.assertEqual(result['status'],'passed',result);self.assertIn(json.dumps({'label':label}).replace("'","''"),commands[0][-1]);self.assertNotIn('request.json',commands[0][-1])
+ def test_matlab_tools_fall_back_to_octave_with_mat_v7_output(self):
+  from scipy.io import savemat
+  from types import SimpleNamespace
+  t=self.tool();r=self.asset('mat-ref.json',b'{"y":[[8]]}','reference')
+  spec={**t['spec'],'reference_asset':r['id'],'entrypoint':'entrypoint','request_mode':'json'}
+  t=catalog.update('tool',t['id'],{'language':'matlab','spec':spec},t['revision'],'Tester');catalog.review('tool',t['id'],'confirmed','Tester','Test Octave command with stub runtime',t['revision']);commands=[]
+  def process(cmd,**kwargs):
+   commands.append(cmd);savemat(Path(kwargs['cwd'])/'result.mat',{'y':[[8]]});return SimpleNamespace(pid=12345,wait=lambda timeout:0)
+  with patch.dict(runner.os.environ,{'ECONLAB_MATLAB':''}),patch.object(runner.shutil,'which',return_value=None),patch.object(runner,'_octave',return_value='C:/Octave/bin/octave-cli.exe'),patch.object(runner.Path,'glob',return_value=iter([])),patch.object(runner.subprocess,'Popen',side_effect=process):result=runner.execute(t['id'],{},True)
+  self.assertEqual(result['status'],'passed',result);self.assertEqual(result['runtime']['engine'],'octave')
+  self.assertEqual(commands[0][:5],['C:/Octave/bin/octave-cli.exe','--quiet','--norc','--no-history','--eval']);self.assertTrue(commands[0][-1].startswith("save_default_options('-mat7-binary'); "))
+  self.assertEqual(runner.matlab_command('C:/MATLAB/bin/matlab.exe','x=1;'),['C:/MATLAB/bin/matlab.exe','-batch','x=1;'])
  def test_code_assets_need_same_paper_scope(self):
   t=self.tool();d=fitz.open();d.new_page();other,_=catalog.import_paper('other.pdf',d.tobytes());d.close();a=catalog.add_asset(other['id'],'x.py',b'pass','code')
   with self.assertRaises(ValueError):catalog.update('tool',t['id'],{'spec':{**t['spec'],'code_assets':[a['id']]}},t['revision'],'Tester')
@@ -108,6 +120,36 @@ class ReproductionWorkflow(unittest.TestCase):
   out=io.BytesIO()
   with zipfile.ZipFile(out,'w') as z:z.writestr('../escape.py','pass')
   with self.assertRaises(ValueError):materials.unpack(self.p['id'],self.asset('unsafe.zip',out.getvalue(),'other'))
+ def test_uploaded_archive_is_unpacked_once_before_agent_work(self):
+  from scipy.io import savemat
+  mat=io.BytesIO();savemat(mat,{'a':[[1.0,2.0]]});out=io.BytesIO()
+  with zipfile.ZipFile(out,'w') as z:z.writestr('pkg/Grid30.mat',mat.getvalue());z.writestr('pkg/run.m','disp(1)')
+  a=self.asset('author-package.zip',out.getvalue(),'code')
+  first=materials.unpack_pending(self.p['id'])
+  self.assertEqual(sorted(catalog.asset(i)['name'] for i in first),['Grid30.mat','run.m'])
+  self.assertEqual(catalog.asset(a['id'])['metadata']['archive_inspection_version'],3)
+  self.assertEqual(materials.unpack_pending(self.p['id']),[],'Inspected archives must not be expanded again')
+ def test_archive_copy_of_original_pdf_is_not_an_appendix(self):
+  import experiments
+  original=catalog.asset_path(catalog.get('paper',self.p['id'])['original_asset']).read_bytes();out=io.BytesIO()
+  with zipfile.ZipFile(out,'w') as z:z.writestr('pkg/paper.pdf',original);z.writestr('pkg/run.m','disp(1)')
+  members=materials.unpack(self.p['id'],self.asset('pkg.zip',out.getvalue(),'code'))
+  self.assertEqual([catalog.asset(i)['name'] for i in members],['run.m'])
+  self.asset('legacy-copy.pdf',original,'appendix')
+  self.assertEqual(experiments.appendix_bindings(self.p['id']),[],'A byte-identical copy of the paper is not an appendix')
+ def test_archive_pdfs_are_appendices_only_when_named_so(self):
+  import experiments
+  def pdf(text):
+   d=fitz.open();d.new_page().insert_text((50,50),text);b=d.tobytes();d.close();return b
+  out=io.BytesIO()
+  with zipfile.ZipFile(out,'w') as z:z.writestr('pkg/graphs/H_cnty_c.pdf',pdf('result plot'));z.writestr('pkg/Online_Appendix.pdf',pdf('appendix table'))
+  members={catalog.asset(i)['name']:catalog.asset(i)['role'] for i in materials.unpack(self.p['id'],self.asset('pkg.zip',out.getvalue(),'code'))}
+  self.assertEqual(members,{'H_cnty_c.pdf':'other','Online_Appendix.pdf':'appendix'})
+  self.assertEqual([catalog.asset(b['asset_id'])['name'] for b in experiments.appendix_bindings(self.p['id'])],['Online_Appendix.pdf'])
+  legacy=self.asset('old_plot.pdf',pdf('legacy plot'),'appendix');materials.annotate(legacy['id'],archive_path='pkg/graphs/old_plot.pdf')
+  self.assertNotIn(legacy['id'],[b['asset_id'] for b in experiments.appendix_bindings(self.p['id'])])
+  self.asset('Uploaded figures.pdf',pdf('user appendix'),'appendix')
+  self.assertIn('Uploaded figures.pdf',[catalog.asset(b['asset_id'])['name'] for b in experiments.appendix_bindings(self.p['id'])],'User-uploaded appendices always count')
  def test_identical_archive_members_retain_all_logical_paths(self):
   out=io.BytesIO()
   with zipfile.ZipFile(out,'w') as z:
