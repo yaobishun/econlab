@@ -47,6 +47,12 @@ AGENT_INSTRUCTIONS='''你是 EconLab 的论文复现执行 Agent，使用当前�
 遇到路径、标签、格式、字段映射等常规工程问题自行检查并修正。缺真实材料、目标冲突或需要改变经济假设才报告阻塞。
 任务可能中断。先检查已有文件和任务记录，再继续；最终提交宿主要求的结构化成果，附真实执行记录，不声称没有执行的操作已完成。'''
 
+MATH_FORMAT='''数学公式一律写成 LaTeX，供网页 KaTeX 渲染：行内公式用 $...$，独立成行的方程用 $$...$$（JSON 字符串中反斜杠按 JSON 规则转义）。
+不要用 x_i、x^(1−α) 这类纯文本写法或 Unicode 上下标代替 LaTeX；希腊字母、求和、积分、分式写成 \\alpha、\\sum_i、\\int_0^{M_i}、\\frac{a}{b}。
+代码标识符、实验 ID、文件名、字段名用反引号包裹，不要放进公式定界符；金额等普通美元符号写作“美元”以免误判为公式。'''
+INSTRUCTIONS+='\n'+MATH_FORMAT
+AGENT_INSTRUCTIONS+='\n'+MATH_FORMAT
+
 class Bridge:
     def __init__(self, mode='chat'):
         if mode not in ('chat','agent'):raise ValueError('Unknown Codex task mode')

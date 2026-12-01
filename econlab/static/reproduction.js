@@ -8,7 +8,7 @@ function reproductionHtml(p){
  <p id="agent-stage">${esc(r.stage||'首次完整分析后由 Codex 检索材料、检查文件并准备复现工具。')}</p>
  ${s.assessment?.experiment?`<p><b>当前实验：</b>${esc(s.assessment.experiment)}</p>`:''}
  ${s.gaps?.length?'<div class="notice"><b>当前缺口</b><ul>'+s.gaps.map(g=>'<li>'+esc(g)+'</li>').join('')+'</ul></div>':''}
- ${s.implementation_summary?`<p><b>最新实现说明：</b>${esc(s.implementation_summary)}</p>`:''}
+ ${s.implementation_summary?`<p><b>最新实现说明：</b>${richText(s.implementation_summary)}</p>`:''}
  ${s.agent_task_id?`<p class="muted">持续执行任务：<code>${esc(s.agent_task_id)}</code> · <a href="/api/papers/${p.id}/agent" target="_blank" rel="noopener">查看任务与成果记录</a></p>`:''}
  <div id="agent-execution">${executionHtml(r)}</div>
  ${s.tool_id?`<p><a href="#tool/${esc(s.tool_id)}">查看、修改和审核当前工具 →</a></p>`:''}
@@ -60,7 +60,7 @@ async function refreshAgentProgress(pid){
 function methodReproductionHtml(r){return (r.paper_experiments||[]).map(v=>`<div class="card-field"><h3>整篇实验覆盖</h3><p>${esc(v.title)}：${v.inventory.counts.passed} / ${v.inventory.counts.required} 项通过 · ${v.inventory.eligible?'已开放':'尚未开放求解'}</p><a href="#paper/${esc(v.paper_id)}">核对完整实验清单与审核 →</a></div>`).join('')}
 function agentMemoryHtml(memory){
  const a=memory.agent_session;if(!a?.thread_id&&!a?.summary)return '';
- return `<h3>执行 Agent 的持续记忆</h3><p>执行会话：<code>${esc(a.thread_id||'尚未建立')}</code></p><div class="message">${esc(a.summary||'执行记录与工作区已保存，完成成果提交时更新摘要。')}</div>`;
+ return `<h3>执行 Agent 的持续记忆</h3><p>执行会话：<code>${esc(a.thread_id||'尚未建立')}</code></p><div class="message">${richText(a.summary||'执行记录与工作区已保存，完成成果提交时更新摘要。')}</div>`;
 }
 
 Object.assign(reproductionNames,{planning:'核对完整实验清单',prepared:'配置已准备，继续自动检查',running:'执行实验',complete:'全部必验项通过',verified:'单项验证通过（整体见实验清单）'});
