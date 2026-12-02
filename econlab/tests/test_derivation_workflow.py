@@ -24,6 +24,7 @@ class DerivationStage(unittest.TestCase):
             if lemma['status']=='machine_verified':derivation.lemma_approve(lemma['lemma_id'],lemma['revision'],'Test economist','Checked')
         self.job=catalog.job('derivation',self.pid)
         self.prompts=[]
+        store.set_setting('derivation_prereview','off')   # the independent pre-review has its own tests (test_evaluation_p21_workflow)
 
     def cleanup(self):
         store.DATA=self.previous
@@ -32,7 +33,7 @@ class DerivationStage(unittest.TestCase):
     def agent(self,answers):
         """Scripted Codex: returns the queued answers in order and records each prompt."""
         queue=list(answers)
-        def ask(jid,pid,prompt,schema=None,images=None,kind='analysis',task=None):
+        def ask(jid,pid,prompt,schema=None,images=None,kind='analysis',task=None,session=None):
             self.prompts.append((kind,prompt,[i['page'] for i in images or []]))
             if not queue:raise AssertionError('unexpected agent call: '+kind)
             return queue.pop(0)

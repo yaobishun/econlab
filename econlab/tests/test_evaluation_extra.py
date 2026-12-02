@@ -58,7 +58,7 @@ class ScoringAndSnapshots(Base):
             self.assertFalse(below['passed'])  # 30 + 0.7 * 71.428 = 79.9996
             self.assertEqual(below['upper_bound'], below['total'])
             q2 = next(s for s in below['scopes'] if s['scope'] == 'Q2')
-            self.assertEqual((q2['status'], q2['score']), ('pending_verification', 0))
+            self.assertEqual((q2['status'], q2['score']), ('not_started', 0))  # §D.1.5
             rubric['threshold'] = 79
             basis['questions'][0]['weight'], basis['questions'][1]['weight'] = 70, 30
             exact = ev.score(rubric, basis, verdicts, [], status, {})
@@ -82,10 +82,11 @@ class ScoringAndSnapshots(Base):
         self.assertTrue(ev.review_get(confirmed)['stale'])
         self.assertFalse(ev.review_get(adhoc)['stale'])
 
-        ev.rubric_save({**self.rubric, 'threshold': 70}, '研究者', '调整通过标准')
+        rubric = ev.rubric_get(doc['rubric']['id'])  # §D.1.2 The default snapshot now uses process_v2.
+        ev.rubric_save({**rubric, 'threshold': 70}, '研究者', '调整通过标准')
         ev.init()
         self.assertEqual(ev.review_get(confirmed)['score']['threshold'], 80)
-        self.assertEqual(ev.rubric_get(self.rubric['id'])['threshold'], 70)
+        self.assertEqual(ev.rubric_get(rubric['id'])['threshold'], 70)
 
     def test_concurrent_editors_cannot_both_save_revision_zero(self):
         base = ev.basis_get(self.pid)['document']

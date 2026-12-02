@@ -484,13 +484,18 @@ def summary(pid):
     import derivation_agent
     theory=derivation_agent.summary(pid)
     # Numeric acceptance alone never opens a model: its derivation gate must pass too.
-    complete=passed>0 and passed+checked==len(required) and valid_review and (theory['passed'] or not theory['required'])
+    experiments_complete=passed>0 and passed+checked==len(required) and valid_review and (theory['passed'] or not theory['required'])
+    # Process-oriented scoring (stage 4/5): an independent review that passes and a current researcher sign-off.
+    import evaluation_agent
+    scored=not evaluation_agent.required() or (experiments_complete and evaluation_agent.signed_off(pid) is not None)
+    complete=experiments_complete and scored
     counts={state:sum(e['status']==state for e in required) for state in ('passed','failed','missing_materials','not_run','stale','running','waiting_dependency','qualitative_review_required','qualitative_checked','interrupted')}
     counts.update(required=len(required),completed=passed+checked,total=len(items),excluded=len(items)-len(required))
     status='complete' if complete else 'awaiting_review' if not valid_review else 'partial' if passed else 'pending'
     reason='全部必验实验在当前审核版本通过' if complete else '完整清单须审核，且全部必验项在当前版本通过；定性核对不代替定量复现'
     if theory['required'] and not theory['passed']:reason+='；理论推导链尚未通过闸门'
-    return {**plan,'approved':valid_review,'status':status,'eligible':complete,'experiments':items,'coverage':plan['document']['coverage'],'counts':counts,'derivation':theory,'reason':reason}
+    if experiments_complete and not scored:reason='全部必验实验已通过；复现评分须达标并经研究员终审后才开放方法'
+    return {**plan,'approved':valid_review,'status':status,'eligible':complete,'experiments_complete':experiments_complete,'experiments':items,'coverage':plan['document']['coverage'],'counts':counts,'derivation':theory,'reason':reason}
 
 
 def check_qualitative(pid,eid,revision,reviewer,opinion):

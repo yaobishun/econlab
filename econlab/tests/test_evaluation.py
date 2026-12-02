@@ -176,7 +176,7 @@ class Reviews(Base):
         def applicable(scope,dim,c):
             if scope=='common':return 'common' in c['scopes']
             q=next(q for q in basis['questions'] if q['id']==scope);return 'question' in c['scopes'] and dim in q['dimensions']
-        for scope in ('common','Q1','Q2','Q3','Q4'):
+        for scope in ('common','Q1','Q2','Q3'):  # §D.1.4 Q4 is background and has no checkpoints.
             for dim,c in checkpoints(rubric):
                 if applicable(scope,dim,c):
                     tier='zero' if scope=='Q2' else 'full'

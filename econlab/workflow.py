@@ -304,7 +304,7 @@ def _run(jid,pid,options=None):
             stopped=derivation_agent.stage(jid,pid,derivation_agent.checkpointer(jid,pid))
             if stopped:return stopped
         current=experiments.summary(pid)
-        if current['eligible']:return checkpoint(jid,pid,'complete','全部必验实验在当前版本通过，方法已开放使用',next_action='solve',experiment_id=None)
+        if current['experiments_complete']:return _finish(jid,pid)
         order=preparation_order(jid,pid) if automation.enabled() else []
         requested=options.get('experiment_id')
         if requested and not any(e['id']==requested for e in current['experiments']):raise ValueError('Unknown experiment ID')
@@ -321,7 +321,7 @@ def _run(jid,pid,options=None):
             latest_inventory=experiments.raw(pid)
             if latest_inventory['document'].get('appendices',[])!=experiments.appendix_bindings(pid):plan(jid,pid)
             current=experiments.summary(pid)
-            if current['eligible']:return checkpoint(jid,pid,'complete','全部必验实验在当前版本通过，方法已开放使用',next_action='solve',experiment_id=None)
+            if current['experiments_complete']:return _finish(jid,pid)
             pending=[e for e in current['experiments'] if e['required'] and e['status'] not in ('passed','qualitative_checked')]
             if order:pending.sort(key=lambda e:order.index(e['id']) if e['id'] in order else -1)
             if requested:pending.sort(key=lambda e:e['id']!=requested)
@@ -454,7 +454,7 @@ def _run(jid,pid,options=None):
                     if e['kind']=='qualitative' and e['status']!='qualitative_checked':
                         audit=automation.qualitative(jid,pid,e)
                         if audit['decision']!='accept':return checkpoint(jid,pid,'blocked',audit['summary'],gaps=audit.get('issues',[]),next_action='resolve')
-                if experiments.summary(pid)['eligible']:continue
+                if experiments.summary(pid)['experiments_complete']:continue
             if not current['approved']:
                 # Prepare environments before freezing their identity into batch approval.
                 seen=set()
@@ -475,6 +475,14 @@ def _run(jid,pid,options=None):
                 # Fixing changes reviewed code; never auto-approve the repaired solver.
                 options={**options,'repair':True};requested=ready['id']
         return checkpoint(jid,pid,'interrupted','本轮批处理上限已到，进度已保存，可继续剩余实验',next_action='continue')
+
+
+def _finish(jid,pid):
+    """All required experiments passed: score the reproduction and wait for the researcher's sign-off."""
+    import evaluation_agent,derivation_agent
+    stopped=evaluation_agent.stage(jid,pid,derivation_agent.checkpointer(jid,pid))
+    if stopped:return stopped
+    return checkpoint(jid,pid,'complete','全部必验实验在当前版本通过'+('，复现评分已达标并经研究员终审' if evaluation_agent.required() else '')+'，方法已开放使用',next_action='solve',experiment_id=None)
 
 
 def stop(pid):

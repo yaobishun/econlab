@@ -120,7 +120,7 @@
     "operation": "",
     "explanation": "",
     "intermediate_latex": [],
-    "result_latex": "最优需求",
+    "result_latex": "C=\\frac{\\alpha v}{P},\\quad h=\\frac{(1-\\alpha)v}{r}",
     "results": [
      {
       "lhs": "C",
@@ -221,7 +221,7 @@
     "operation": "",
     "explanation": "",
     "intermediate_latex": [],
-    "result_latex": "间接效用定义",
+    "result_latex": "V=\\left(\\frac{C}{\\alpha}\\right)^{\\alpha}\\left(\\frac{h}{1-\\alpha}\\right)^{1-\\alpha}",
     "results": [
      {
       "lhs": "V",
@@ -271,7 +271,7 @@
     "operation": "最优需求代回效用",
     "explanation": "",
     "intermediate_latex": [],
-    "result_latex": "间接效用",
+    "result_latex": "V=\\frac{v}{P^{\\alpha}r^{1-\\alpha}}",
     "results": [
      {
       "lhs": "V",
@@ -456,7 +456,7 @@
     "operation": "",
     "explanation": "",
     "intermediate_latex": [],
-    "result_latex": "价格指数定义",
+    "result_latex": "P=\\left(p_1^{1-\\sigma}+p_2^{1-\\sigma}\\right)^{\\frac{1}{1-\\sigma}}",
     "results": [
      {
       "lhs": "P",
@@ -506,7 +506,7 @@
     "operation": "",
     "explanation": "",
     "intermediate_latex": [],
-    "result_latex": "CES 需求",
+    "result_latex": "c_1=\\left(\\frac{p_1}{P}\\right)^{-\\sigma}C,\\quad c_2=\\left(\\frac{p_2}{P}\\right)^{-\\sigma}C",
     "results": [
      {
       "lhs": "c1",
@@ -613,7 +613,7 @@
     "operation": "需求代回支出",
     "explanation": "",
     "intermediate_latex": [],
-    "result_latex": "最小支出",
+    "result_latex": "p_1c_1+p_2c_2=PC",
     "results": [
      {
       "lhs": "p1*c1+p2*c2",
@@ -754,7 +754,7 @@
     "operation": "独立分布函数相乘",
     "explanation": "",
     "intermediate_latex": [],
-    "result_latex": "最大值分布",
+    "result_latex": "\\Pr(\\max\\{X_1,X_2\\}\\le x)=e^{-(T_1+T_2)x^{-\\theta}}",
     "results": [
      {
       "lhs": "exp(-T1*x**(-theta))*exp(-T2*x**(-theta))",
@@ -820,7 +820,7 @@
     "operation": "选项1取值 x 的密度乘以选项2小于 x 的概率并积分",
     "explanation": "",
     "intermediate_latex": [],
-    "result_latex": "选择概率",
+    "result_latex": "\\Pr(X_1\\ge X_2)=\\frac{T_1}{T_1+T_2}",
     "results": [
      {
       "lhs": "Integral(T1*theta*x**(-theta-1)*exp(-T1*x**(-theta))*exp(-T2*x**(-theta)),(x,0,oo))",
@@ -886,7 +886,7 @@
     "operation": "对最大值分布求期望，换元得伽马函数",
     "explanation": "",
     "intermediate_latex": [],
-    "result_latex": "期望最大值",
+    "result_latex": "\\mathbb{E}[\\max\\{X_1,X_2\\}]=\\Gamma\\left(\\frac{\\theta-1}{\\theta}\\right)(T_1+T_2)^{1/\\theta}",
     "results": [
      {
       "lhs": "Integral(x*theta*(T1+T2)*x**(-theta-1)*exp(-(T1+T2)*x**(-theta)),(x,0,oo))",

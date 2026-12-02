@@ -7,3 +7,8 @@
 .formula{overflow-x:auto;padding:4px 0}.deriv-table{width:100%;border-collapse:collapse;font-size:14px}.deriv-table td,.deriv-table th{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}.deriv-step>summary{cursor:pointer}a.button{display:inline-block;padding:10px 16px;border:1px solid var(--line)}
 .ev-chip{cursor:help;font:12px Consolas,monospace;padding:0 .3em;background:rgba(127,127,127,.14);white-space:nowrap}
 .verdict-table td:nth-child(1){white-space:nowrap}.verdict-table td:nth-child(2){min-width:150px}.verdict-table td:nth-child(3),.verdict-table td:nth-child(4),.verdict-table td:nth-child(7){white-space:nowrap}.verdict-table td:nth-child(6){max-width:200px}.verdict-table td:nth-child(7) button{padding:6px 10px}
+
+button.link{background:none;border:0;padding:0 2px;color:var(--accent,#2563eb);cursor:pointer;font-size:12px;text-decoration:underline}
+.todo ul{margin:6px 0 0 18px;padding:0}.todo li{margin:4px 0}
+.gate-settings label{display:block;font-weight:normal;margin:4px 0}
+.concl-table td:nth-child(2),.concl-table td:nth-child(3),.concl-table td:nth-child(4),.concl-table th{white-space:nowrap}.concl-table td:first-child{width:26%}.deriv-table td:last-child button{white-space:nowrap}

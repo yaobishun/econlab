@@ -699,3 +699,132 @@ def trace(spec: dict, scenarios: list[dict]) -> dict:
                 row['change_pct'][sid] = change
         report['rows'].append(row)
     return report
+
+
+_CLAIM_TESTS = {'positive': (np.greater, 1), 'negative': (np.less, -1),
+                'nonnegative': (np.greater_equal, -1), 'nonpositive': (np.less_equal, 1)}
+
+
+def _validate_conclusion_spec(spec):
+    def text(value):
+        return isinstance(value, str) and bool(value.strip())
+
+    def number(value):
+        return isinstance(value, (int, float, np.integer, np.floating)) and not isinstance(value, bool)
+
+    if not isinstance(spec, dict):
+        raise ValueError('conclusion check must be an object')
+    if not text(spec.get('id')) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', spec['id']):
+        raise ValueError('check id must match [A-Za-z0-9_.-]{1,64}')
+    if not text(spec.get('conclusion_id')):
+        raise ValueError('conclusion_id must be a non-empty string')
+    if not isinstance(spec.get('label', ''), str):
+        raise ValueError('check label must be a string')
+
+    definitions = spec.get('define', [])
+    if not isinstance(definitions, list):
+        raise ValueError('define must be a list')
+    for i, definition in enumerate(definitions):
+        name = definition.get('name') if isinstance(definition, dict) else None
+        if not text(name) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
+            raise ValueError(f'define[{i}].name must match [A-Za-z_][A-Za-z0-9_]*')
+        if not text(definition.get('expr')):
+            raise ValueError(f'define {name}: expr must be a non-empty string')
+
+    claims = spec.get('claims')
+    if not isinstance(claims, list) or not claims:
+        raise ValueError('claims must be a non-empty list')
+    ids = set()
+    for i, claim in enumerate(claims):
+        cid = claim.get('id') if isinstance(claim, dict) else None
+        if not text(cid) or cid in ids:
+            raise ValueError(f'claims[{i}]: missing, invalid or duplicate claim id {cid!r}')
+        ids.add(cid)
+        if not text(claim.get('expr')):
+            raise ValueError(f'claim {cid}: expr must be a non-empty string')
+        for field in ('label', 'mask'):
+            if not isinstance(claim.get(field, ''), str):
+                raise ValueError(f'claim {cid}: {field} must be a string')
+        expect = claim.get('expect')
+        if not isinstance(expect, str) or expect not in _CLAIM_TESTS:
+            raise ValueError(f'claim {cid}: expect must be one of {", ".join(_CLAIM_TESTS)}')
+        if claim.get('reduce') not in ('all', 'share'):
+            raise ValueError(f'claim {cid}: reduce must be all or share')
+        if claim['reduce'] == 'share':
+            threshold = claim.get('min_share')
+            if not number(threshold) or not 0 < threshold <= 1:
+                raise ValueError(f'claim {cid}: min_share must be a number in (0, 1]')
+        tolerance = claim.get('tolerance', 0)
+        if not number(tolerance) or not 0 <= tolerance < float('inf'):
+            raise ValueError(f'claim {cid}: tolerance must be a finite nonnegative number')
+
+
+def conclusion_check(spec: dict, data: dict, deadline: float = 60) -> dict:
+    """Check directional claims on selected equilibrium values in a local namespace."""
+    stop = perf_counter() + deadline
+    _validate_conclusion_spec(spec)
+    errors, rows = [], []
+    if isinstance(data, dict):
+        namespace = data.copy()
+    else:
+        errors.append('data must be a dictionary of numeric values')
+        namespace = {}
+
+    def check_time():
+        if perf_counter() >= stop:
+            raise TimeoutError('超时')
+
+    for definition in spec.get('define', []):
+        name = definition['name']
+        try:
+            check_time()
+            namespace[name] = data_eval(definition['expr'], namespace)
+        except (ValueError, TimeoutError, MemoryError) as exc:
+            errors.append(f'define {name}: {str(exc) or "insufficient memory"}')
+
+    for claim in spec['claims']:
+        row = dict(id=claim['id'], label=claim.get('label', ''), expr=claim['expr'],
+                   expect=claim['expect'], reduce=claim['reduce'], status='error', size=0,
+                   satisfied=0, share=None, min=None, max=None, value=None, error='')
+        rows.append(row)
+        try:
+            check_time()
+            values = data_eval(claim['expr'], namespace)
+            check_time()
+            mask_expr = claim.get('mask')
+            if mask_expr:
+                mask = data_eval(mask_expr, namespace)
+                if not ((mask == 0) | (mask == 1)).all():
+                    raise ValueError(f'mask {mask_expr!r} must contain only 0 or 1')
+                try:
+                    selected = np.broadcast_to(mask.astype(bool), values.shape)
+                except ValueError:
+                    raise ValueError(f'mask {mask_expr!r} shape {mask.shape} cannot broadcast '
+                                     f'to value shape {values.shape}') from None
+                values = values[selected]
+            size = row['size'] = values.size
+            if not np.isfinite(values).all():
+                raise ValueError('non-finite value among selected elements')
+            if size:
+                compare, sign = _CLAIM_TESTS[claim['expect']]
+                # Values are finite float64, even when a JSON integer tolerance exceeds their range.
+                tolerance = min(claim.get('tolerance', 0), float(np.finfo(float).max))
+                satisfied = np.count_nonzero(compare(values, sign * float(tolerance)))
+                share = satisfied / size
+                passed = satisfied == size if claim['reduce'] == 'all' else share >= claim['min_share']
+                row.update(satisfied=satisfied, share=share, min=float(values.min()),
+                           max=float(values.max()), value=values.item() if size == 1 else None)
+            else:
+                passed = False
+            check_time()
+            row['status'] = 'pass' if passed else 'fail'
+        except (ValueError, TimeoutError, OverflowError, MemoryError) as exc:
+            row['error'] = '超时' if perf_counter() >= stop else str(exc) or 'insufficient memory'
+
+    status = 'consistent'
+    if errors or any(r['status'] == 'error' for r in rows):
+        status = 'error'
+    elif any(r['status'] == 'fail' for r in rows):
+        status = 'inconsistent'
+    return dict(check_id=spec['id'], conclusion_id=spec['conclusion_id'], label=spec.get('label', ''),
+                status=status, claims=rows, errors=errors)

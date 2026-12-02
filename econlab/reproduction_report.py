@@ -53,7 +53,40 @@ def basis(pid):
     return store.digest({'paper_revision':p['revision'],'paper_review':p['review_status'],'coverage':p['coverage'],'assets':sorted((a['id'],a['sha256'],a['role'],a['metadata']) for a in p['assets']),
       'methods':[(m['id'],m['revision'],m['review_status']) for m in p['methods']],
       'tools':[(t['id'],t['revision'],t['review_status'],t['validation_status']) for t in p['tools']],
-      'inventory':plan[0] if plan else 0,'runs':runs,'checks':checks,'reviews':reviews})
+      'inventory':plan[0] if plan else 0,'runs':runs,'checks':checks,'reviews':reviews,'derivation':_derivation_digest(pid)})
+
+
+def _derivation_digest(pid):
+    import derivation
+    record=derivation.get(pid)
+    return record['gate'].get('digest') if record else None
+
+
+def derivation_section(pid):
+    """Chapter 2 from the verified derivation chain (P1) instead of free-text notes, with each step's check status."""
+    import derivation
+    record=derivation.get(pid)
+    if not record:return None
+    doc=record['document'];ver=record['verification']['steps'];gate=record['gate']
+    keep=('id','section','type','title','origin','paper_equation','premises','operation','explanation','result_latex','intermediate_latex','detail','uncheckable_reason')
+    sections=[]
+    for sec in doc['scope']['sections']:
+        steps=sorted((s for s in doc['steps'] if s['section']==sec),key=lambda s:[(0,int(x),'') if x.isdigit() else (1,0,x) for x in __import__('re').split(r'(\d+)',s['id'])])
+        sections.append({'section':sec,'steps':[{**{k:s.get(k) for k in keep},'status':(ver.get(s['id']) or {}).get('effective_status')} for s in steps]})
+    reviews=record.get('assumption_reviews') or {}
+    return {'revision':record['revision'],'passed':gate['passed'],'counts':gate.get('counts',{}),'blocking':len(gate.get('blocking',[])),
+            'assumptions':[{**{k:a[k] for k in ('id','category','statement','origin','latex')},'review':((reviews.get(a['id']) or {}).get('review') or {}).get('decision')} for a in doc['assumptions']],
+            'paper_equations':[{k:e[k] for k in ('label','section','latex','in_scope')} for e in doc['paper_equations']],'sections':sections}
+
+
+def evaluation_section(pid):
+    """Host evidence and the scoring status shown next to the report (stage 3–5)."""
+    import evaluation,evaluation_agent
+    ev=evaluation_agent.current_evidence(pid)
+    pick=lambda rows:[{'label':e['label'],'payload':e['evidence']['payload'] if e['evidence'] else None,'stale':e['stale']} for e in rows]
+    reviews=[r for r in evaluation.review_list(pid) if r['submission_kind']=='internal']
+    return {'residual':pick(ev['residual']),'trace':pick(ev['trace']),'conclusion':pick(ev['conclusion']),
+            'latest_review':reviews[0] if reviews else None,'signed_off':evaluation_agent.signed_off(pid),'required':evaluation_agent.required()}
 
 
 def _shape(value,schema,path='report'):
@@ -223,6 +256,7 @@ def collect(pid):
     return {'paper':{k:p[k] for k in ('id','title','authors','year','revision','original_asset','card','coverage')},
       'generated':store.now(),'basis':stamp,'supplement':supp,'supplement_stale':bool(supp['revision'] and supp['basis']!=stamp),
       'models':models,'tools':tools,'assets':assets,'inputs':doc['inputs'],'experiments':cases,
+      'derivation':derivation_section(pid),'evaluation':evaluation_section(pid),
       'summary':{'counts':state['counts'],'eligible':state['eligible'],'approved':state['approved'],'status':state['status']},
       'audit':{'checks':checks,'revisions':revisions,'reviews':reviews,'attempts':attempts,'issues':doc['issues']},
       'history':history,'final_reviews':final_reviews,'latest_job':dict(latest) if latest else None,
@@ -335,4 +369,10 @@ def replay_package(pid,rid):
         instruction+='环境记录见 environment.json；重新计算不自动产生应用内验证证明。\n'
         z.writestr('RUNNING.txt',instruction)
         z.writestr('environment.json',json.dumps(runtime,ensure_ascii=False,indent=2))
+        # Theory and host evidence travel with the run: the derivation chain it implements and the residual checks on its solution.
+        import derivation,evaluation_agent
+        record=derivation.get(pid)
+        if record:z.writestr('derivation/derivation.md',derivation.render_markdown(record));z.writestr('derivation/derivation.json',json.dumps(record['document'],ensure_ascii=False,indent=1))
+        ev=evaluation_agent.current_evidence(pid)
+        z.writestr('evidence/host_evidence.json',json.dumps({k:[{'label':e['label'],'payload':e['evidence']['payload'] if e['evidence'] else None} for e in v] for k,v in ev.items()},ensure_ascii=False,indent=1,default=str))
     return output.getvalue()

@@ -38,7 +38,7 @@ async def bad(request,error):return JSONResponse({'detail':str(error)},409 if 'c
 async def unavailable(request,error):return JSONResponse({'detail':str(error)},503)
 
 @app.get('/api/bootstrap')
-def bootstrap():return {'version':store.VERSION,'data_path':str(store.DATA),'stats':catalog.stats(),'provider':'codex','ocr':False,'model':store.get_setting('model'),'reproduction_mode':store.get_setting('reproduction_mode','automatic')}
+def bootstrap():return {'version':store.VERSION,'data_path':str(store.DATA),'stats':catalog.stats(),'provider':'codex','ocr':False,'model':store.get_setting('model'),'reproduction_mode':store.get_setting('reproduction_mode','automatic'),**{k:store.get_setting(k,'on') for k in GATE_SETTINGS}}
 @app.get('/api/connection')
 def connection():return bridge.status()
 @app.get('/api/models')
@@ -50,6 +50,8 @@ def login():
     result=bridge.rpc('account/login/start',{'type':'chatgpt'})
     if result.get('authUrl'):webbrowser.open(result['authUrl'])
     return result
+# Process-oriented replication switches (docs/evaluation-p2.md): all on by default.
+GATE_SETTINGS=('derivation_gate','derivation_prereview','evaluation_gate')
 @app.post('/api/settings')
 def settings(body:dict):
     mode=body.get('reproduction_mode')
@@ -60,6 +62,10 @@ def settings(body:dict):
     with store.db() as c:
         for key,value in [('reproduction_mode',mode),('model',model)]:
             if key in body:c.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(key,store.encode(value)))
+        for key in GATE_SETTINGS:
+            if key in body:
+                if body[key] not in ('on','off'):raise ValueError('Unknown value for '+key)
+                c.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(key,store.encode(body[key])))
     return {'ok':True}
 
 @app.get('/api/papers')
@@ -196,7 +202,7 @@ def derivation_chain(pid:str):
     import derivation,derivation_agent
     catalog.get('paper',pid)
     record=derivation.get(pid)
-    return {'record':record,'summary':derivation_agent.summary(pid),'lemmas':derivation.lemma_list()}
+    return {'record':record,'summary':derivation_agent.summary(pid),'lemmas':derivation.lemma_list(),'prereview':derivation_agent.prereview_get(pid)}
 
 @app.get('/api/papers/{pid}/derivation/export.md')
 def derivation_export(pid:str):
@@ -310,9 +316,37 @@ def evaluation_review_detail(pid:str,rid:str):
 def evaluation_adjudicate(pid:str,rid:str,body:dict):
     import evaluation,evaluation_agent
     evaluation_agent.review_detail(pid,rid)
-    body=_evaluation_options(body,{'checkpoint_id','scope','tier','reviewer','opinion'})
-    evaluation.adjudicate(rid,body.get('checkpoint_id'),body.get('scope'),body.get('tier'),body.get('reviewer',''),body.get('opinion',''))
+    body=_evaluation_options(body,{'checkpoint_id','scope','tier','reviewer','opinion','severity'})
+    evaluation.adjudicate(rid,body.get('checkpoint_id'),body.get('scope'),body.get('tier'),body.get('reviewer',''),body.get('opinion',''),severity=body.get('severity') or None)
     return evaluation_agent.review_detail(pid,rid)
+
+@app.post('/api/papers/{pid}/evaluation/reviews/{rid}/conclusions/adjudicate')
+def evaluation_adjudicate_conclusion(pid:str,rid:str,body:dict):
+    import evaluation,evaluation_agent
+    evaluation_agent.review_detail(pid,rid)
+    body=_evaluation_options(body,{'conclusion_id','direction','ranking','magnitude','reviewer','opinion'})
+    evaluation.adjudicate_conclusion(rid,body.get('conclusion_id'),body.get('direction'),body.get('ranking'),body.get('magnitude'),body.get('reviewer',''),body.get('opinion',''))
+    return evaluation_agent.review_detail(pid,rid)
+
+@app.post('/api/papers/{pid}/evaluation/reviews/{rid}/scope/adjudicate')
+def evaluation_adjudicate_scope(pid:str,rid:str,body:dict):
+    import evaluation,evaluation_agent
+    evaluation_agent.review_detail(pid,rid)
+    body=_evaluation_options(body,{'scope','status','reviewer','opinion'})
+    evaluation.adjudicate_scope(rid,body.get('scope'),body.get('status'),body.get('reviewer',''),body.get('opinion',''))
+    return evaluation_agent.review_detail(pid,rid)
+
+@app.post('/api/papers/{pid}/evaluation/reviews/{rid}/signoff')
+def evaluation_signoff(pid:str,rid:str,body:dict):
+    import evaluation_agent
+    body=_evaluation_options(body,{'decision','reviewer','opinion'})
+    return evaluation_agent.signoff(pid,rid,body.get('decision'),body.get('reviewer',''),body.get('opinion',''))
+
+@app.get('/api/papers/{pid}/todo')
+def researcher_todo(pid:str):
+    import evaluation_agent
+    catalog.get('paper',pid)
+    return evaluation_agent.todo(pid)
 
 @app.get('/api/papers/{pid}/evaluation/reviews/{rid}/report.md')
 def evaluation_report(pid:str,rid:str):

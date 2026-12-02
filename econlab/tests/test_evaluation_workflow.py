@@ -84,7 +84,7 @@ class EvaluationFlow(unittest.TestCase):
         sub=evaluation_agent.snapshot_internal(self.pid)
         ids={i['id']:i for i in sub['items']}
         self.assertTrue(ids['res:base']['host_verified']);self.assertEqual(ids['step:s17']['kind'],'derivation_step');self.assertIn('chain:coverage',ids)
-        basis=evaluation.basis_get(self.pid)['document'];rubric=evaluation.rubric_get('process_v1')
+        basis=evaluation.basis_get(self.pid)['document'];rubric=evaluation.rubric_get('process_v2')
         jid=self.job('evaluation_review')
         evaluation.reference_save(sub['id'],'Economist A',{'assumptions':15},'secret reference')
         with self.agent([review_answer(rubric,basis,['res:base','step:s17'])]):
@@ -111,17 +111,17 @@ class EvaluationFlow(unittest.TestCase):
         body=''.join([para(r('一　居民'),style='Heading1'),para(r('效用推导'),r('（缺乏详细推导过程）','FF0000')),'<m:oMathPara>'+omath(FRAC)+'</m:oMathPara>'])
         sub=evaluation_agent.import_docx(self.pid,'expert.docx',build(body))
         self.assertEqual(sub['kind'],'external');self.assertEqual(len(sub['meta']['dropped']),1)
-        rubric=evaluation.rubric_get('process_v1')
+        rubric=evaluation.rubric_get('process_v2')
         def answer(prompt):
             self.assertNotIn('缺乏详细推导过程',prompt);return review_answer(rubric,evaluation_agent.single_basis(),['p2','eq1'])
         with self.agent([answer]):out=evaluation_agent.run_review(self.job('evaluation_review'),self.pid,{'submission_id':sub['id']})
         v=evaluation_agent.review_detail(self.pid,out['review_id'])['review']
         capped={x['checkpoint_id'] for x in v['verdicts'] if x['tier']=='half'}
-        self.assertEqual(capped,{'E2','E3','E4','C3'})                   # numeric checkpoints need host evidence
-        self.assertAlmostEqual(v['score']['total'],100-11.5)
+        self.assertEqual(capped,{'E2','E3','E4','C2','C3'})             # numeric checkpoints (and C2 in v2) need host evidence
+        self.assertAlmostEqual(v['score']['total'],100-13.5)   # E2 7 + E3 4 + E4 8 + C2 4 + C3 4 halved
 
     def test_invented_conclusions_and_scopes_are_ignored(self):
-        sub=evaluation_agent.snapshot_internal(self.pid);rubric=evaluation.rubric_get('process_v1')
+        sub=evaluation_agent.snapshot_internal(self.pid);rubric=evaluation.rubric_get('process_v2')
         ans=review_answer(rubric,evaluation_agent.single_basis(),['chain:coverage'])
         ans['conclusions']=[{'conclusion_id':'external_welfare','direction':'consistent','ranking':'na','magnitude':'na','evidence':[],'note':''}]
         ans['scope_status']=[{'scope':'Q9','status':'complete','note':''}]
@@ -148,7 +148,7 @@ class EvaluationFlow(unittest.TestCase):
         h={'X-EconLab':'1'}
         with TestClient(app) as c:
             r=c.get('/api/papers/'+self.pid+'/evaluation');self.assertEqual(r.status_code,200,r.text)
-            body=r.json();self.assertEqual(body['basis']['revision'],0);self.assertEqual(body['rubric']['id'],'process_v1')
+            body=r.json();self.assertEqual(body['basis']['revision'],0);self.assertEqual(body['rubric']['id'],'process_v2')
             r=c.post('/api/papers/'+self.pid+'/evaluation/submissions/internal',headers=h,json={});self.assertEqual(r.status_code,200,r.text)
             sid=r.json()['id']
             docx=build(para(r_('正文')))

@@ -442,6 +442,13 @@ def init():
         existing={row[0] for row in c.execute('SELECT lemma_id FROM lemmas')}
     seeds=store.decode(Path(__file__).with_name('lemmas_seed.json').read_text(encoding='utf-8'))
     for lemma_id, doc in seeds.items():
+        if lemma_id in existing:
+            # A corrected seed replaces an untouched, unapproved seed lemma; anything a researcher edited or approved stays.
+            with store.db() as c:
+                row=c.execute('SELECT revision,document,status FROM lemmas WHERE lemma_id=?',(lemma_id,)).fetchone()
+                actors={r[0] for r in c.execute('SELECT actor FROM lemma_history WHERE lemma_id=?',(lemma_id,))}
+            if row['status']!='approved' and actors=={'EconLab'} and store.decode(row['document'])!=doc:
+                lemma_save(lemma_id,doc,row['revision'],'EconLab','Seed library update')
         if lemma_id not in existing:
             report=_seed_report(verifier.VERSION, store.encode(doc))
             with store.db() as c:
