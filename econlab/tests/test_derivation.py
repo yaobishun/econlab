@@ -166,6 +166,13 @@ class Stored(unittest.TestCase):
         self.assertEqual(self.status(record,'s11'),'needs_review');self.assertFalse(record['gate']['passed'])
         doc=fx.qse_chain();fx.find(doc,'s17')['checks'][0]['sizes']=[{'symbol':'N','value':1}]
         self.assertIn('check_error',self.step_codes(self.save(doc,'size one'),'s17'))
+        # Found in the QSE pilot: a scalar "defined" by an indexed expression silently claims it is
+        # constant across the index; a definition that also constrains its symbol is a condition.
+        doc=fx.qse_chain();doc['symbols'].append(fx.sym('Vbar','common utility','definition'))
+        doc['steps'].append(fx.step('s98','definition','Common utility',['s04'],[fx.eq('Vbar','V[n]')],defines=['Vbar']))
+        self.assertIn('index_mismatch',self.step_codes(self.save(doc,'scalar from indexed'),'s98'))
+        doc=fx.qse_chain();fx.find(doc,'s09')['results'].append(fx.eq('p[n,i]','d[n,i]*w[i]'))
+        self.assertEqual(self.status(self.save(doc,'definition with a constraint'),'s09'),'needs_review')
         record=self.save(fx.qse_chain(),'restore')
         self.assertTrue(all(record['verification']['steps'][s]['status']!='failed' for s in record['verification']['steps']))
 
@@ -209,6 +216,22 @@ class Stored(unittest.TestCase):
         current=derivation.get(self.pid)
         self.assertEqual(self.status(current,'s23'),'rejected')
         self.assertIn('s23',{i['step_id'] for i in current['gate']['blocking']})
+
+    def test_ai_supplied_formula_assumption_is_an_axiom_a_human_must_accept(self):
+        doc=fx.qse_chain();doc['assumptions'].append(fx.assumption('A9','other','Firm output shortcut',[fx.eq('x[i]','(sigma-1)*A[i]*F')],origin='ai_supplement'))
+        fx.find(doc,'s11')['premises'].append('A9')
+        record=self.save(doc)
+        self.assertIn('A9',{i['step_id'] for i in record['gate']['blocking']})
+        self.assertIn('A9',{i['step_id'] for i in derivation.feedback(self.pid)})
+        for sid in ('s23','s25'):derivation.review_step(self.pid,sid,record['revision'],'Test economist','accept','ok')
+        self.assertFalse(derivation.gate(self.pid)['passed'])
+        derivation.review_step(self.pid,'A9',record['revision'],'Test economist','reject','Not an assumption of the paper')
+        self.assertFalse(derivation.gate(self.pid)['passed'])
+        derivation.review_step(self.pid,'A9',record['revision'],'Test economist','accept','Equivalent to free entry with the markup')
+        self.assertTrue(derivation.gate(self.pid)['passed'])
+        # Editing the axiom invalidates its acceptance.
+        doc['assumptions'][-1]['formulas'][0]['rhs']='sigma*A[i]*F'
+        self.assertIn('A9',{i['step_id'] for i in self.save(doc,'edit axiom')['gate']['blocking']})
 
     # --- storage contract -------------------------------------------------
     def test_save_contract(self):

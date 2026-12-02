@@ -197,6 +197,14 @@ message, counterexample, max_rel_error, seconds}`.
   paper equation. Anything else needs human review — a derived claim cannot
   skip its checks by being labelled a definition.
 * Probe sizes must be ≥ 2 so permuted indices remain observable.
+* In `definition` steps the rhs may not carry a free index the lhs lacks
+  (`Vbar = B[n]*…` silently claims the rhs is equal for every n). Proved steps
+  and reviewed assumptions may state such “for all n” equalities.
+* An `ai_supplement` assumption that carries `formulas` is an axiom for every
+  later check: the gate blocks (`assumption_review`) until a researcher accepts
+  it via `review_step(pid, assumption_id, …)`; editing it voids the acceptance.
+* `RULES` (stored in each report) is bumped when these rules change; the
+  derivation stage re-checks stored chains under the new rules (cached math reused).
 
 **Step machine status:**
 * `invalid` – structural issue on the step (incl. a check `error`)

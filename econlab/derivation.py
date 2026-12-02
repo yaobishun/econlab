@@ -54,6 +54,10 @@ PATCH=_object(steps_update=_array(STEP),steps_add=_array(STEP),steps_remove=_STR
     assumptions_remove=_STRINGS,paper_equations_upsert=_array(_PAPER_EQUATION),reason=_STR)
 
 
+# Bump when validation or status rules change so stored chains are re-checked (cached math is reused).
+RULES='p1.3'
+
+
 def _issue(code,step_id,path,message):
     location=f'{step_id} {path}' if step_id else path
     return {'code':code,'severity':'error','step_id':step_id,'path':path,'message':f'{location}: {code}: {message}'}
@@ -186,9 +190,14 @@ def _formula_issues(source,symbols,path,sid):
         if field.startswith(('results[','formulas[')):
             eq_path,side=field.rsplit('.',1)
             if side=='lhs':free[eq_path]=indices
-            elif indices and free.get(eq_path) and indices!=free[eq_path]:
-                yield _issue('index_mismatch',sid,path+'.'+eq_path,
-                    f'free indices {sorted(free[eq_path])} on lhs and {sorted(indices)} on rhs')
+            else:
+                lhs=free.get(eq_path,set())
+                # A scalar "defined" by an indexed expression (`K = f(x[i])`) silently claims f is the same
+                # for every i. Proved steps and reviewed assumptions may state such "for all i" equalities
+                # (e.g. utility equalisation); unchecked definitions may not.
+                if (indices and lhs and indices!=lhs) or (indices-lhs and source.get('type')=='definition'):
+                    yield _issue('index_mismatch',sid,path+'.'+eq_path,
+                        f'free indices {sorted(lhs)} on lhs and {sorted(indices)} on rhs')
 
 
 def _required_fields(step,path):
@@ -228,13 +237,19 @@ def _unchecked_results(step):
     return [i for i in range(len(step['results'])) if i not in proved]
 
 
+_PLAIN_LHS=re.compile(r'\s*([A-Za-z_]\w*)\s*(\[\s*[A-Za-z_]\w*(\s*,\s*[A-Za-z_]\w*)*\s*\])?\s*$')
+
+
 def _declared(step):
-    """A definition is accepted without review only if it defines its own left-hand sides,
-    or it is a paper-stated condition that is not itself a target equation."""
+    """A definition is accepted without review only if each result names one defined symbol
+    exactly once on its lhs (pure naming, a conservative extension), or it is a paper-stated
+    condition that is not itself a target equation. Constraints such as `profit = 0` or
+    `HM + HR = H` written inside an AI-supplied definition need human review."""
     if step['type']!='definition' or step['checks'] or step['uncheckable_reason']:return False
     defines=set(step['detail']['defines'])
-    own=all(re.match(r'\s*([A-Za-z_]\w*)\s*(\[|$)',eq['lhs']) and re.match(r'\s*([A-Za-z_]\w*)',eq['lhs'])[1] in defines for eq in step['results'])
-    return (bool(defines) and own) or (step['origin']!='ai_supplement' and not step['paper_equation'])
+    names=[(_PLAIN_LHS.match(eq['lhs']) or [None,None])[1] for eq in step['results']]
+    own=bool(defines) and all(n in defines for n in names) and len(names)==len(set(names))
+    return own or (step['origin']!='ai_supplement' and not step['paper_equation'])
 
 
 def _check_issues(step,symbols,path):
@@ -527,7 +542,7 @@ def verify(doc, lemma_lookup=None, use_cache=True):
     if use_cache and fresh:
         with store.db() as c:_cache_steps(c,fresh,verifier.VERSION)
     grounded,_=_grounding(doc)
-    report={'verifier_version':verifier.VERSION,'digest':_digest(doc),'issues':by_step.get('',[]),
+    report={'verifier_version':verifier.VERSION,'rules':RULES,'digest':_digest(doc),'issues':by_step.get('',[]),
             'steps':steps,'equations':_coverage(doc,grounded)}
     _summarize(doc,report)
     return report
@@ -629,6 +644,11 @@ def _refresh_approvals(c, doc, report):
     if changed:_summarize(doc,report)
 
 
+def _assumption_digests(doc):
+    symbols={s['name']:s for s in doc['symbols']}
+    return {a['id']:_source_digest(a,symbols) for a in doc['assumptions'] if a['origin']=='ai_supplement' and a['formulas']}
+
+
 def _record(c,pid):
     row=c.execute('SELECT * FROM derivation_chains WHERE paper_id=?',(pid,)).fetchone()
     if not row:return None
@@ -660,6 +680,14 @@ def _record(c,pid):
         elif review:reason=review['opinion']
         else:reason=doc['steps'][positions[sid]]['uncheckable_reason'] or 'human review required'
         blocking.append(_issue('step_not_passed',sid,path,f'{status}: {reason}'))
+    # An AI-supplied assumption with formulas is a free axiom for every later check: a human must accept it.
+    record['assumption_reviews']={}
+    for aid,digest in _assumption_digests(doc).items():
+        review=reviews.get((aid,digest))
+        record['assumption_reviews'][aid]={'digest':digest,'review':review}
+        if not review or review['decision']!='accept':
+            state='rejected' if review else 'needs_review'
+            blocking.append(_issue('assumption_review',aid,'assumptions',f"{state}: AI-supplied assumption with formulas must be accepted by a researcher"+(f": {review['opinion']}" if review else '')))
     counts=Counter(s['effective_status'] for s in report['steps'].values())
     record['gate']={'passed':not blocking,'blocking':blocking,'counts':dict(counts),
                     'revision':record['revision'],'digest':record['digest']}
@@ -687,11 +715,14 @@ def review_step(pid, step_id, revision, reviewer, decision, opinion):
         c.execute('BEGIN IMMEDIATE')
         _revision(c,'derivation_chains','paper_id',pid,revision)
         record=_record(c,pid)
+        assumption=record and record['assumption_reviews'].get(step_id)
         entry=record and record['verification']['steps'].get(step_id)
-        if not entry:raise ValueError(f'{step_id} step_id unknown_step')
-        if entry['status']!='needs_review':
+        if assumption:digest=assumption['digest']
+        elif not entry:raise ValueError(f'{step_id} step_id unknown_step')
+        elif entry['status']!='needs_review':
             raise ValueError(f"{step_id} status invalid_review: machine status is {entry['status']}")
-        review=dict(step_id=step_id,digest=entry['digest'],revision=revision,reviewer=reviewer,
+        else:digest=entry['digest']
+        review=dict(step_id=step_id,digest=digest,revision=revision,reviewer=reviewer,
                     decision=decision,opinion=opinion,created=store.now())
         c.execute('''INSERT OR REPLACE INTO derivation_reviews
             VALUES(:paper_id,:step_id,:digest,:revision,:reviewer,:decision,:opinion,:created)''',dict(paper_id=pid,**review))
@@ -706,7 +737,9 @@ def feedback(pid):
     items=[{'step_id':'','issues':report['issues']}] if report['issues'] else []
     for blocker in record['gate']['blocking']:
         sid=blocker['step_id']
-        if sid:
+        if sid and sid not in report['steps']:
+            items.append({'step_id':sid,'title':'assumption','status':'needs_review' if 'needs_review' in blocker['message'] else 'rejected','issues':[blocker],'checks':[]})
+        elif sid:
             entry=report['steps'][sid]
             items.append({'step_id':sid,'title':titles[sid],'status':entry['effective_status'],
                           'issues':entry['issues'] or [blocker],'checks':[c for c in entry['checks'] if c['status']!='pass']})
