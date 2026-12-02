@@ -74,6 +74,8 @@ def init():
     reproduction_report.init()
     import derivation
     derivation.init()
+    import evaluation
+    evaluation.init()
 
 
 def clean(value):return re.sub(r'\s+',' ',value or '').strip()

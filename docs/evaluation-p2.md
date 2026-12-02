@@ -378,7 +378,7 @@ Scores are rounded to 2 decimals only for display; comparisons use exact values.
 ## C. `docx_import.py`
 
 ```python
-parse(content: bytes, *, drop_colors=("FF0000",)) -> {
+parse(content: bytes, *, drop_colors=("FF0000",), drop_mode="annotations") -> {
   "title": str,
   "items": [ITEM],            // §B.3 kinds text|equation|table|figure, host_verified false
   "dropped": [{"item_id", "text"}],   // runs removed because of their font colour (reviewer annotations)
@@ -411,7 +411,14 @@ parse(content: bytes, *, drop_colors=("FF0000",)) -> {
 * Paragraphs inside a table belong only to that table item; a figure's caption
   paragraph is consumed as the figure `title` (neither becomes a `text` item). Unknown elements:
   concatenate their converted children and count one `unconverted`.
-* Runs whose `w:color` value is in `drop_colors` (case-insensitive) are removed
-  and recorded in `dropped`; afterwards remove now-empty bracket pairs
-  `（）`, `()`, `【】` and collapse doubled spaces.
+* Coloured runs (`w:color` in `drop_colors`, case-insensitive) — reviewer marks.
+  `drop_mode="annotations"` (default): reviewers colour both the passage they
+  criticise and their bracketed comment, so only the comment goes — within each
+  sequence of consecutive coloured leaves of a paragraph (text and math runs),
+  the leaves lying wholly inside a bracketed span `（…）`/`(…)`/`【…】`.
+  `drop_mode="runs"`: every coloured run is removed. Removed runs are recorded
+  in `dropped`; afterwards remove now-empty bracket pairs `（）`, `()`, `【】`
+  and collapse doubled spaces.
+  (Changed 2026-12-02 after the expert sample showed the criticised `V_n`
+  equation itself in red: removing it would hide the error being calibrated.)
 * Empty paragraphs are skipped (they do not consume an id).

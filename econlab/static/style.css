@@ -5,3 +5,4 @@
 .report-chart{scroll-margin-top:120px}
 .card-field code,.message code,.report-prose code,#solve-result code,.report-derivation code{font:.92em Consolas,monospace;padding:0 .25em;border-radius:3px;background:rgba(127,127,127,.14)}.card-field sub,.card-field sup,.message sub,.message sup,.report-prose sub,.report-prose sup,#solve-result sub,#solve-result sup{font-size:.75em;line-height:0}
 .formula{overflow-x:auto;padding:4px 0}.deriv-table{width:100%;border-collapse:collapse;font-size:14px}.deriv-table td,.deriv-table th{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}.deriv-step>summary{cursor:pointer}a.button{display:inline-block;padding:10px 16px;border:1px solid var(--line)}
+.ev-chip{cursor:help;font:12px Consolas,monospace;padding:0 .3em;background:rgba(127,127,127,.14);white-space:nowrap}

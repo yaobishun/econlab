@@ -62,7 +62,8 @@ class Synthetic(unittest.TestCase):
             para(),                                                    # empty paragraph: skipped
             '<m:oMathPara>'+omath(FRAC,mr('+'),LINFRAC)+'</m:oMathPara>',
             para(omath(SUP,mr('='),SUBSUP)),                           # paragraph containing only one oMath = display
-            para(r('得到间接效用（'),r('不是V而是U','ff0000'),r('）。')),
+            para(r('得到间接效用'),r('（不是','ff0000'),r('V而是U）','ff0000'),r('。')),
+            para(r('红色正文保留','FF0000'),r('（批注）','FF0000')),
             '<w:tbl><w:tr><w:tc>'+para(r('情景'))+'</w:tc><w:tc>'+para(r('福利'))+'</w:tc></w:tr>'
             '<w:tr><w:tc>'+para(r('外部'))+'</w:tc><w:tc>'+para(omath(mr('0.26%')))+'</w:tc></w:tr></w:tbl>',
             para(DRAWING),para(r('图　两大城市的人口份额')),
@@ -85,7 +86,8 @@ class Synthetic(unittest.TestCase):
     def test_red_annotations_are_dropped(self):
         text=' '.join(i['text']+i['title'] for i in self.out['items'])
         self.assertNotIn('缺乏详细推导过程',text);self.assertNotIn('不是V而是U',text);self.assertNotIn('（）',text)
-        self.assertEqual(len(self.out['dropped']),2)
+        self.assertEqual([d['text'] for d in self.out['dropped']],['（缺乏详细推导过程）','（不是','V而是U）','（批注）'])
+        self.assertIn('红色正文保留',text)               # coloured criticised text stays; only bracketed comments go
         self.assertIn('得到间接效用。',text)
         texts=[i['text'] for i in self.out['items'] if i['kind']=='text']
         self.assertNotIn('图　两大城市的人口份额',texts);self.assertNotIn('情景',texts)

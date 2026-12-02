@@ -87,9 +87,14 @@ class _Reader:
         if isinstance(node, ast.BinOp) and type(node.op) in _OPERATORS:
             left = self.visit(node.left, bound, in_index)
             right = self.visit(node.right, bound, in_index)
+            # Array residuals must retain operations such as x/x at zero.
+            if ctx and hasattr(ctx, 'numeric_node'):
+                return ctx.numeric_node(type(node.op), left, right)
             return _arithmetic(type(node.op), left, right) if ctx else None
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
             arg = self.visit(node.operand, bound, in_index)
+            if ctx and hasattr(ctx, 'numeric_node'):
+                return ctx.numeric_node(ast.USub, arg)
             return -arg if ctx else None
         if isinstance(node, ast.Call) and not node.keywords:
             name = _name(node.func)
@@ -120,6 +125,8 @@ class _Reader:
                 raise ExpressionError('parse_error', f'incorrect number of arguments for {name}')
             args = [self.visit(arg, bound, in_index) for arg in node.args]
             if ctx:
+                if hasattr(ctx, 'numeric_node'):
+                    return ctx.numeric_node(name, *args)
                 if name == 'gamma' and args[0].is_Rational and abs(args[0]) > 50_000:
                     raise _Unprobeable('exact gamma exceeds the numeric work budget')
                 if name == 'Rational' and any(not arg.is_Integer for arg in args):

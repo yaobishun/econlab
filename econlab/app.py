@@ -234,6 +234,99 @@ def lemma_approve(lid:str,body:dict):
     import derivation
     return derivation.lemma_approve(lid,body['revision'],body.get('reviewer',''),body.get('opinion',''))
 
+## Evaluation (P2): basis, host evidence, independent review, scores. docs/evaluation-p2.md
+def _evaluation_options(body,allowed):
+    body=body or {}
+    if set(body)-set(allowed):raise ValueError('Unknown evaluation option')
+    return body
+
+@app.get('/api/papers/{pid}/evaluation')
+def evaluation_overview(pid:str):
+    import evaluation_agent
+    catalog.get('paper',pid)
+    return evaluation_agent.overview(pid)
+
+@app.post('/api/papers/{pid}/evaluation/basis')
+def evaluation_basis_save(pid:str,body:dict):
+    import evaluation
+    catalog.get('paper',pid);body=_evaluation_options(body,{'document','revision','reason'})
+    return evaluation.basis_save(pid,body.get('document'),body.get('revision'),'研究员',body.get('reason') or '研究员修改评价依据')
+
+@app.post('/api/papers/{pid}/evaluation/basis/confirm')
+def evaluation_basis_confirm(pid:str,body:dict):
+    import evaluation
+    catalog.get('paper',pid);body=_evaluation_options(body,{'revision','reviewer','opinion'})
+    evaluation.basis_confirm(pid,body.get('revision'),body.get('reviewer',''),body.get('opinion',''))
+    return evaluation_overview(pid)
+
+@app.post('/api/papers/{pid}/evaluation/basis/propose')
+def evaluation_basis_propose(pid:str,body:dict|None=None):
+    import evaluation_agent
+    return engine.submit('evaluation_basis',pid,evaluation_agent.propose_basis,_evaluation_options(body,set()))
+
+@app.post('/api/papers/{pid}/evaluation/evidence')
+def evaluation_evidence(pid:str,body:dict|None=None):
+    import evaluation_agent
+    return engine.submit('evaluation_evidence',pid,evaluation_agent.evidence_job,_evaluation_options(body,set()))
+
+@app.post('/api/papers/{pid}/evaluation/submissions/internal')
+def evaluation_snapshot(pid:str,body:dict|None=None):
+    import evaluation_agent
+    catalog.get('paper',pid);body=_evaluation_options(body,{'label'})
+    sub=evaluation_agent.snapshot_internal(pid,str(body.get('label') or 'EconLab 复现成果')[:120])
+    return {k:sub[k] for k in ('id','kind','label','created')}|{'item_count':len(sub['items'])}
+
+@app.post('/api/papers/{pid}/evaluation/submissions/docx')
+async def evaluation_docx(pid:str,file:UploadFile=File(...)):
+    import evaluation_agent
+    catalog.get('paper',pid)
+    content=await file.read(store.MAX_FILE+1)
+    if len(content)>store.MAX_FILE:raise ValueError('Single file exceeds 50 MB')
+    if not (file.filename or '').lower().endswith('.docx'):raise ValueError('请上传 .docx 格式的复现报告')
+    sub=await asyncio.to_thread(evaluation_agent.import_docx,pid,file.filename,content)
+    return {k:sub[k] for k in ('id','kind','label','created','meta')}|{'item_count':len(sub['items'])}
+
+@app.post('/api/papers/{pid}/evaluation/submissions/{sid}/reference')
+def evaluation_reference(pid:str,sid:str,body:dict):
+    import evaluation
+    sub=evaluation.submission_get(sid)
+    if not sub or sub['paper_id']!=pid:raise ValueError('提交材料不属于本论文')
+    body=_evaluation_options(body,{'scorer','dimensions','note'})
+    return evaluation.reference_save(sid,body.get('scorer',''),body.get('dimensions') or {},body.get('note',''))
+
+@app.post('/api/papers/{pid}/evaluation/review')
+def evaluation_review(pid:str,body:dict):
+    import evaluation_agent
+    body=_evaluation_options(body,{'submission_id','basis'})
+    if body.get('basis') not in (None,'paper','single'):raise ValueError('评价依据须为 paper 或 single')
+    return engine.submit('evaluation_review',pid,evaluation_agent.run_review,body)
+
+@app.get('/api/papers/{pid}/evaluation/reviews/{rid}')
+def evaluation_review_detail(pid:str,rid:str):
+    import evaluation_agent
+    return evaluation_agent.review_detail(pid,rid)
+
+@app.post('/api/papers/{pid}/evaluation/reviews/{rid}/adjudicate')
+def evaluation_adjudicate(pid:str,rid:str,body:dict):
+    import evaluation,evaluation_agent
+    evaluation_agent.review_detail(pid,rid)
+    body=_evaluation_options(body,{'checkpoint_id','scope','tier','reviewer','opinion'})
+    evaluation.adjudicate(rid,body.get('checkpoint_id'),body.get('scope'),body.get('tier'),body.get('reviewer',''),body.get('opinion',''))
+    return evaluation_agent.review_detail(pid,rid)
+
+@app.get('/api/papers/{pid}/evaluation/reviews/{rid}/report.md')
+def evaluation_report(pid:str,rid:str):
+    import evaluation,evaluation_agent
+    detail=evaluation_agent.review_detail(pid,rid)
+    gates=evaluation_agent.gates(pid) if detail['submission']['kind']=='internal' else None
+    return Response(evaluation.render_markdown(rid,gates=gates),media_type='text/markdown; charset=utf-8',headers={'Content-Disposition':'attachment; filename="EconLab-evaluation-'+rid+'.md"'})
+
+@app.post('/api/papers/{pid}/evaluation/reviews/{rid}/repair')
+def evaluation_repair(pid:str,rid:str):
+    import evaluation_agent
+    evaluation_agent.review_detail(pid,rid)
+    return engine.submit('derivation',pid,evaluation_agent.repair_from_review,{'review_id':rid})
+
 @app.get('/api/papers/{pid}/experiments/history')
 def experiment_history(pid:str):
     catalog.get('paper',pid)

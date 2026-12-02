@@ -61,8 +61,9 @@ def history_window(messages,budget=100000):
         selected.append({k:message[k] for k in ('role','kind','text')});budget-=len(text)
     return list(reversed(selected))
 
-def ask(jid,pid,prompt,schema=None,images=None,kind='analysis',task=None):
-    gate(jid,pid);sess=catalog.session('paper_agent' if task else 'paper' if pid else 'solve',pid or jid)
+def ask(jid,pid,prompt,schema=None,images=None,kind='analysis',task=None,session=None):
+    # session=(scope,scope_id) gives a turn its own conversation, e.g. an independent reviewer that must not see the authoring thread.
+    gate(jid,pid);sess=catalog.session(*session) if session else catalog.session('paper_agent' if task else 'paper' if pid else 'solve',pid or jid)
     thread=sess['thread_id'];model=store.get_setting('model')
     if thread:
         previous=catalog.messages(sess['id']);pending=previous[-1] if previous else None
