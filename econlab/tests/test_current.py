@@ -12,7 +12,7 @@ def pdf(text):
  d=fitz.open();p=d.new_page();p.insert_text((50,50),text);v=d.tobytes();d.close();return v
 class CurrentEdition(unittest.TestCase):
  def setUp(self):
-  self.old=store.DATA;self.root=store.ROOT/'.local'/'checks'/store.uid();self.root.mkdir(mode=0o777,parents=True);store.DATA=self.root;catalog.init();store.set_setting("reproduction_mode","manual");self.p,_=catalog.import_paper('first.pdf',pdf('The spatial equilibrium model assumes free labor mobility.'))
+  self.old=store.DATA;self.root=store.ROOT/'.local'/'checks'/store.uid();self.root.mkdir(mode=0o777,parents=True);store.DATA=self.root;catalog.init();store.set_setting('derivation_gate','off');store.set_setting("reproduction_mode","manual");self.p,_=catalog.import_paper('first.pdf',pdf('The spatial equilibrium model assumes free labor mobility.'))
  def tearDown(self):
   store.DATA=self.old
   if self.root.resolve().is_relative_to(store.ROOT/'.local'/'checks'):shutil.rmtree(self.root)

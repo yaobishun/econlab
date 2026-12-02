@@ -1,9 +1,9 @@
 /* Persistent Codex execution remains within the existing paper/tool screens. */
-const reproductionNames={not_started:'尚未开始',searching:'正在搜索',downloading:'正在下载',checking:'正在核对',preparing:'正在准备实现',inspecting:'检查文件',adapting:'编写适配',executing:'执行检查',repairing:'根据错误修正',awaiting_review:'待人工审核',configuring:'配置运行环境',validating:'正在验证',blocked:'任务待继续',waiting_account:'等待 Codex 额度恢复',verified:'复现通过',failed:'复现未通过',interrupted:'已停止，可继续'};
-const reproductionActive=['searching','downloading','checking','preparing','configuring','validating','inspecting','adapting','executing','repairing'];
+const reproductionNames={not_started:'尚未开始',searching:'正在搜索',downloading:'正在下载',checking:'正在核对',preparing:'正在准备实现',inspecting:'检查文件',adapting:'编写适配',executing:'执行检查',repairing:'根据错误修正',awaiting_review:'待人工审核',deriving:'推导理论模型',configuring:'配置运行环境',validating:'正在验证',blocked:'任务待继续',waiting_account:'等待 Codex 额度恢复',verified:'复现通过',failed:'复现未通过',interrupted:'已停止，可继续'};
+const reproductionActive=['deriving','searching','downloading','checking','preparing','configuring','validating','inspecting','adapting','executing','repairing'];
 function reproductionHtml(p){
  const r=p.reproduction||{status:'not_started',state:{},urls:[],events:[]},s=r.state||{},active=reproductionActive.includes(r.status);
- return experimentInventoryHtml(p)+`<section class="panel">
+ return derivationSummaryHtml(p)+experimentInventoryHtml(p)+`<section class="panel">
  <div class="row between"><h2>Codex 复现任务与进度</h2><span id="agent-status" class="badge ${r.status==='verified'?'good':''}">${esc(reproductionNames[r.status]||r.status)}</span></div>
  <p id="agent-stage">${esc(r.stage||'首次完整分析后由 Codex 检索材料、检查文件并准备复现工具。')}</p>
  ${s.assessment?.experiment?`<p><b>当前实验：</b>${esc(s.assessment.experiment)}</p>`:''}

@@ -11,7 +11,7 @@ from app import app
 
 class ReproductionWorkflow(unittest.TestCase):
  def setUp(self):
-  self.previous=store.DATA;self.root=store.ROOT/'.local/checks'/store.uid();self.root.mkdir(parents=True);store.DATA=self.root;catalog.init()
+  self.previous=store.DATA;self.root=store.ROOT/'.local/checks'/store.uid();self.root.mkdir(parents=True);store.DATA=self.root;catalog.init();store.set_setting('derivation_gate','off')
   d=fitz.open();d.new_page().insert_text((50,50),'The exact model is y = x cubed. Published experiment input x = 2 and output y = 8.')
   self.p,_=catalog.import_paper('model.pdf',d.tobytes());d.close()
   self.refs=[{'paper_id':self.p['id'],'page':1,'quote':'The exact model is y = x cubed.'}]

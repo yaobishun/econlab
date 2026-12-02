@@ -185,6 +185,19 @@ redraw (max 50 tries) then `inconclusive`. Expressions with undeclared-body
 Check result: `{index, kind, status: pass|fail|inconclusive|error, method,
 message, counterexample, max_rel_error, seconds}`.
 
+**Anti-gaming rules (added at review):**
+* Every result of an `optimization`/`algebra`/`lemma_instance`/`counterfactual`
+  step must be proved by an `identity`/`numeric`/`solve` check (or any
+  `optimization` check); otherwise `unchecked_result`, unless
+  `uncheckable_reason` is given, in which case the step needs human review.
+  A `homogeneity` invariant alone proves no result.
+* A `definition` step is `declared` (no review) only if every result's
+  left-hand side is a symbol it lists in `detail.defines`, or it is a
+  paper-stated (`paper_explicit`/`paper_implicit`) condition that covers no
+  paper equation. Anything else needs human review — a derived claim cannot
+  skip its checks by being labelled a definition.
+* Probe sizes must be ≥ 2 so permuted indices remain observable.
+
 **Step machine status:**
 * `invalid` – structural issue on the step (incl. a check `error`)
 * `failed` – any check `fail`

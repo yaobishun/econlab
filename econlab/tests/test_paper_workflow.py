@@ -11,7 +11,7 @@ class PaperWorkflow(unittest.TestCase):
     def setUp(self):
         self.previous=store.DATA;self.root=store.ROOT/'.local'/'checks'/('paper-'+store.uid());store.DATA=self.root
         self.addCleanup(self.cleanup)
-        catalog.init();store.set_setting("reproduction_mode","manual");pdf=fitz.open();pdf.new_page().insert_text((40,50),'Table 1 baseline and Table 2 counterfactual experiment evidence.');content=pdf.tobytes();pdf.close()
+        catalog.init();store.set_setting('derivation_gate','off');store.set_setting("reproduction_mode","manual");pdf=fitz.open();pdf.new_page().insert_text((40,50),'Table 1 baseline and Table 2 counterfactual experiment evidence.');content=pdf.tobytes();pdf.close()
         self.p=catalog.import_paper('synthetic.pdf',content)[0];self.pid=self.p['id'];self.refs=[{'page':1,'quote':'counterfactual experiment evidence'}]
         self.m=catalog.create_method(self.pid,'Shared synthetic model',{'problem':'Compute a controlled equilibrium','assumptions':'Synthetic fixed input','evidence':self.refs})
         catalog.review('method',self.m['id'],'confirmed','Test reviewer','Checked model',self.m['revision'])

@@ -191,6 +191,49 @@ def review_exclusions(pid:str,body:dict):
     import experiments
     return experiments.review_exclusions(pid,body['revision'],body.get('reviewer',''),body.get('opinion',''))
 
+@app.get('/api/papers/{pid}/derivation')
+def derivation_chain(pid:str):
+    import derivation,derivation_agent
+    catalog.get('paper',pid)
+    record=derivation.get(pid)
+    return {'record':record,'summary':derivation_agent.summary(pid),'lemmas':derivation.lemma_list()}
+
+@app.get('/api/papers/{pid}/derivation/export.md')
+def derivation_export(pid:str):
+    import derivation
+    record=derivation.get(pid)
+    if not record:raise ValueError('尚未建立推导链')
+    return Response(derivation.render_markdown(record),media_type='text/markdown; charset=utf-8',headers={'Content-Disposition':'attachment; filename="EconLab-derivation-'+pid+'.md"'})
+
+@app.post('/api/papers/{pid}/derivation/steps/{sid}/review')
+def derivation_review(pid:str,sid:str,body:dict):
+    import derivation
+    derivation.review_step(pid,sid,body['revision'],body.get('reviewer',''),body.get('decision',''),body.get('opinion',''))
+    return derivation_chain(pid)
+
+@app.post('/api/papers/{pid}/derivation/scope')
+def derivation_scope(pid:str,body:dict):
+    import derivation_agent
+    catalog.get('paper',pid)
+    return derivation_agent.set_scope(pid,body.get('sections'),body.get('notes',''))
+
+@app.post('/api/papers/{pid}/derivation/run')
+def derivation_run(pid:str,body:dict|None=None):
+    import derivation_agent
+    body=body or {}
+    if set(body)-{'restart'} or ('restart' in body and type(body['restart']) is not bool):raise ValueError('Unknown derivation option')
+    return engine.submit('derivation',pid,derivation_agent.run_job,body)
+
+@app.get('/api/lemmas')
+def lemma_library():
+    import derivation
+    return derivation.lemma_list()
+
+@app.post('/api/lemmas/{lid}/approve')
+def lemma_approve(lid:str,body:dict):
+    import derivation
+    return derivation.lemma_approve(lid,body['revision'],body.get('reviewer',''),body.get('opinion',''))
+
 @app.get('/api/papers/{pid}/experiments/history')
 def experiment_history(pid:str):
     catalog.get('paper',pid)
@@ -258,6 +301,8 @@ def record(kind:str,identifier:str):
     if kind=='paper':
         result['reproduction_mode']=store.get_setting('reproduction_mode','automatic')
         result['experiment_inventory']=experiments.public_summary(identifier)
+        import derivation_agent
+        result['derivation']=derivation_agent.summary(identifier)
         result['controller']=workflow.state(identifier)
         for asset in result['assets']:asset.pop('text',None)
         for url in result.get('reproduction',{}).get('urls',[]):url.get('result',{}).pop('text',None)

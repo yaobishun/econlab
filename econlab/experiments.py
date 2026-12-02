@@ -481,11 +481,16 @@ def summary(pid):
     items=[resolve(e['id']) for e in plan['document']['experiments']]
     required=[e for e in items if e['required']];passed=sum(e['status']=='passed' for e in required)
     checked=sum(e['status']=='qualitative_checked' for e in required)
-    complete=passed>0 and passed+checked==len(required) and valid_review
+    import derivation_agent
+    theory=derivation_agent.summary(pid)
+    # Numeric acceptance alone never opens a model: its derivation gate must pass too.
+    complete=passed>0 and passed+checked==len(required) and valid_review and (theory['passed'] or not theory['required'])
     counts={state:sum(e['status']==state for e in required) for state in ('passed','failed','missing_materials','not_run','stale','running','waiting_dependency','qualitative_review_required','qualitative_checked','interrupted')}
     counts.update(required=len(required),completed=passed+checked,total=len(items),excluded=len(items)-len(required))
     status='complete' if complete else 'awaiting_review' if not valid_review else 'partial' if passed else 'pending'
-    return {**plan,'approved':valid_review,'status':status,'eligible':complete,'experiments':items,'coverage':plan['document']['coverage'],'counts':counts,'reason':'全部必验实验在当前审核版本通过' if complete else '完整清单须审核，且全部必验项在当前版本通过；定性核对不代替定量复现'}
+    reason='全部必验实验在当前审核版本通过' if complete else '完整清单须审核，且全部必验项在当前版本通过；定性核对不代替定量复现'
+    if theory['required'] and not theory['passed']:reason+='；理论推导链尚未通过闸门'
+    return {**plan,'approved':valid_review,'status':status,'eligible':complete,'experiments':items,'coverage':plan['document']['coverage'],'counts':counts,'derivation':theory,'reason':reason}
 
 
 def check_qualitative(pid,eid,revision,reviewer,opinion):

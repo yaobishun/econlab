@@ -158,6 +158,14 @@ class Stored(unittest.TestCase):
         self.assertIn('uncovered_equation',codes(record['verification']['issues']));self.assertFalse(record['gate']['passed'])
         doc=fx.qse_chain();doc['steps'].append(fx.step('s99','algebra','Floating identity',[],[fx.eq('alpha','alpha')],[fx.check('identity')]))
         self.assertIn('ungrounded',self.step_codes(self.save(doc,'ungrounded'),'s99'))
+        # Loopholes: an unproved extra result, a derived claim relabelled as a definition, a size-one probe.
+        doc=fx.qse_chain();fx.find(doc,'s21')['results'].append(fx.eq('r[n]','w[n]'))
+        self.assertIn('unchecked_result',self.step_codes(self.save(doc,'unproved extra result'),'s21'))
+        doc=fx.qse_chain();s11=fx.find(doc,'s11');s11.update(type='definition',checks=[])
+        record=self.save(doc,'derived claim as definition')
+        self.assertEqual(self.status(record,'s11'),'needs_review');self.assertFalse(record['gate']['passed'])
+        doc=fx.qse_chain();fx.find(doc,'s17')['checks'][0]['sizes']=[{'symbol':'N','value':1}]
+        self.assertIn('check_error',self.step_codes(self.save(doc,'size one'),'s17'))
         record=self.save(fx.qse_chain(),'restore')
         self.assertTrue(all(record['verification']['steps'][s]['status']!='failed' for s in record['verification']['steps']))
 

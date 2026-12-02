@@ -113,7 +113,7 @@ def qse_chain():
         step('s09','definition','Delivered price',['A3'],[eq('p[n,i]','d[n,i]*p0[i]')],defines=['p']),
         step('s10','definition','Free entry: operating profit covers fixed cost',['A4'],[eq('(p0[i]-w[i]/A[i])*x[i]','w[i]*F')],origin='paper_explicit'),
         step('s11','algebra','Firm output',['s08','s10'],[eq('x[i]','(sigma-1)*A[i]*F')],[check('solve',uses=['s08'],solve_from=['s10'],unknowns=['x[i]'])],paper_equation='(5)',origin='paper_explicit',operation='substitute markup into zero profit'),
-        step('s12','definition','Labor market clearing',['A2'],[eq('L[i]','M[i]*(F+x[i]/A[i])')]),
+        step('s12','definition','Labor market clearing',['A2'],[eq('L[i]','M[i]*(F+x[i]/A[i])')],origin='paper_implicit'),
         step('s13','algebra','Number of varieties',['s11','s12'],[eq('M[i]','L[i]/(sigma*F)')],[check('solve',uses=['s11'],solve_from=['s12'],unknowns=['M[i]'])],paper_equation='(6)',origin='paper_explicit',operation='solve labor clearing'),
         step('s14','definition','Price index over a continuum of varieties',['A1'],[eq('P[n]','Sum(Integral(p[n,i]**(1-sigma),(z,0,M[i])),(i,1,N))**(1/(1-sigma))')],defines=['P']),
         step('s15','algebra','Price index',['s08','s09','s13','s14'],[eq('P[n]',P8)],[check('identity',uses=['s14','s09','s08','s13'])],paper_equation='(8)',origin='paper_explicit',operation='integrate symmetric varieties and substitute (4),(6)'),

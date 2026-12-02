@@ -72,6 +72,8 @@ def init():
     automation.init()
     import reproduction_report
     reproduction_report.init()
+    import derivation
+    derivation.init()
 
 
 def clean(value):return re.sub(r'\s+',' ',value or '').strip()

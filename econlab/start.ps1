@@ -20,7 +20,7 @@ if (-not (Test-Path -LiteralPath $pythonPath)) {
     if (-not $pythonCommand) { throw 'Python 3.11+ is required. Install Python, then run this launcher again.' }
     $pythonPath = $pythonCommand.Source
 }
-& $pythonPath -c "import importlib.util,sys; sys.exit(0 if all(importlib.util.find_spec(x) for x in ('fastapi','uvicorn','multipart','fitz','numpy','scipy','httpx')) else 1)"
+& $pythonPath -c "import importlib.util,sys; sys.exit(0 if all(importlib.util.find_spec(x) for x in ('fastapi','uvicorn','multipart','fitz','numpy','scipy','httpx','sympy')) else 1)"
 if ($LASTEXITCODE -ne 0) {
     Write-Host 'Preparing an isolated Python environment for EconLab...'
     if (-not (Test-Path -LiteralPath (Join-Path $appRoot '.venv\Scripts\python.exe'))) {

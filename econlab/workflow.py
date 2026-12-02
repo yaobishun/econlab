@@ -297,6 +297,12 @@ def _run(jid,pid,options=None):
         inventory=experiments.raw(pid)
         if not inventory or inventory['document'].get('appendices',[])!=experiments.appendix_bindings(pid):plan(jid,pid)
         experiments.separate_legacy_design(pid)
+        import derivation_agent
+        if derivation_agent.required():
+            # Process-oriented replication: the theory must be derived and pass the
+            # derivation gate before any solver is prepared or data is run.
+            stopped=derivation_agent.stage(jid,pid,derivation_agent.checkpointer(jid,pid))
+            if stopped:return stopped
         current=experiments.summary(pid)
         if current['eligible']:return checkpoint(jid,pid,'complete','全部必验实验在当前版本通过，方法已开放使用',next_action='solve',experiment_id=None)
         order=preparation_order(jid,pid) if automation.enabled() else []
@@ -482,6 +488,6 @@ def recover():
         rows=c.execute('SELECT paper_id,state FROM paper_controllers').fetchall()
         for r in rows:
             s=store.decode(r['state'])
-            if s.get('status') in ('planning','preparing','running','repairing'):
+            if s.get('status') in ('planning','deriving','preparing','running','repairing'):
                 s.update(status='interrupted',stage='服务重启，已保存进度，可继续',next_action='continue')
                 c.execute('UPDATE paper_controllers SET state=?,updated=? WHERE paper_id=?',(store.encode(s),store.now(),r['paper_id']))
