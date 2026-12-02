@@ -1,0 +1,944 @@
+{
+ "cd_two_good": {
+  "name": "两商品 Cobb-Douglas 需求与间接效用",
+  "statement": "在预算约束下最大化两商品 Cobb-Douglas 效用：支出份额固定，间接效用为收入除以价格的几何加权。",
+  "statement_latex": "U=(C/\\alpha)^\\alpha(h/(1-\\alpha))^{1-\\alpha},\\ PC+rh=v\\Rightarrow PC=\\alpha v,\\ rh=(1-\\alpha)v,\\ V=\\frac{v}{P^\\alpha r^{1-\\alpha}}",
+  "applicability": "两种商品、给定价格和收入、内点解；多地区或多商品版本须以 lemma_instance 推广",
+  "symbols": [
+   {
+    "name": "C",
+    "latex": "C",
+    "meaning": "商品1数量",
+    "role": "endogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "h",
+    "latex": "h",
+    "meaning": "商品2数量",
+    "role": "endogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "P",
+    "latex": "P",
+    "meaning": "商品1价格",
+    "role": "exogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "",
+    "latex": "",
+    "meaning": "商品2价格",
+    "role": "exogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "v",
+    "latex": "v",
+    "meaning": "收入",
+    "role": "exogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "alpha",
+    "latex": "\\alpha",
+    "meaning": "商品1支出份额",
+    "role": "parameter",
+    "domain": "unit_interval",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "mu",
+    "latex": "\\mu",
+    "meaning": "预算乘子",
+    "role": "multiplier",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "V",
+    "latex": "V",
+    "meaning": "间接效用",
+    "role": "definition",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   }
+  ],
+  "assumptions": [
+   {
+    "id": "L1",
+    "category": "preferences",
+    "statement": "两商品 Cobb-Douglas 偏好与线性预算约束",
+    "latex": "",
+    "formulas": [],
+    "origin": "ai_supplement",
+    "evidence": []
+   }
+  ],
+  "steps": [
+   {
+    "id": "l1",
+    "section": "lemma",
+    "type": "optimization",
+    "title": "最优需求",
+    "premises": [
+     "L1"
+    ],
+    "paper_equation": "",
+    "origin": "ai_supplement",
+    "evidence": [],
+    "operation": "",
+    "explanation": "",
+    "intermediate_latex": [],
+    "result_latex": "最优需求",
+    "results": [
+     {
+      "lhs": "C",
+      "rhs": "alpha*v/P"
+     },
+     {
+      "lhs": "h",
+      "rhs": "(1-alpha)*v/"
+     }
+    ],
+    "checks": [
+     {
+      "kind": "optimization",
+      "result_index": 0,
+      "use": [],
+      "solve_from": [],
+      "unknowns": [],
+      "sizes": [],
+      "objective": "alpha*log(C/alpha)+(1-alpha)*log(h/(1-alpha))",
+      "sense": "max",
+      "constraints": [
+       "P*C+r*h-v"
+      ],
+      "choice_variables": [
+       "C",
+       "h"
+      ],
+      "multipliers": [
+       "mu"
+      ],
+      "solution": [
+       {
+        "lhs": "C",
+        "rhs": "alpha*v/P"
+       },
+       {
+        "lhs": "h",
+        "rhs": "(1-alpha)*v/"
+       },
+       {
+        "lhs": "mu",
+        "rhs": "1/v"
+       }
+      ],
+      "expression": "",
+      "scaled": [],
+      "degree": "",
+      "note": ""
+     }
+    ],
+    "uncheckable_reason": "",
+    "detail": {
+     "defines": [],
+     "objective_latex": "\\max\\ \\alpha\\ln(C/\\alpha)+(1-\\alpha)\\ln(h/(1-\\alpha))",
+     "choice_variables": [
+      "C",
+      "h"
+     ],
+     "constraints_latex": [
+      "PC+rh=v"
+     ],
+     "lagrangian_latex": "\\mathcal L=\\alpha\\ln\\frac{C}{\\alpha}+(1-\\alpha)\\ln\\frac{h}{1-\\alpha}-\\mu(PC+rh-v)",
+     "focs_latex": [
+      "\\alpha/C=\\mu P",
+      "(1-\\alpha)/h=\\mu r"
+     ],
+     "multiplier_elimination_latex": [
+      "PC+rh=\\frac{\\alpha+1-\\alpha}{\\mu}\\Rightarrow\\mu=1/v"
+     ],
+     "solution_latex": "C=\\alpha v/P,\\ h=(1-\\alpha)v/",
+     "lemma_id": "",
+     "lemma_revision": 0,
+     "generalization": "",
+     "unknowns": [],
+     "equations": [],
+     "numeraire": "",
+     "existence_conditions_latex": [],
+     "why_numeric": "",
+     "iteration_latex": [],
+     "damping": "",
+     "stopping_rule": "",
+     "hat_definitions_latex": [],
+     "welfare_cross_check": ""
+    }
+   },
+   {
+    "id": "l2",
+    "section": "lemma",
+    "type": "definition",
+    "title": "间接效用定义",
+    "premises": [
+     "L1",
+     "l1"
+    ],
+    "paper_equation": "",
+    "origin": "ai_supplement",
+    "evidence": [],
+    "operation": "",
+    "explanation": "",
+    "intermediate_latex": [],
+    "result_latex": "间接效用定义",
+    "results": [
+     {
+      "lhs": "V",
+      "rhs": "(C/alpha)**alpha*(h/(1-alpha))**(1-alpha)"
+     }
+    ],
+    "checks": [],
+    "uncheckable_reason": "",
+    "detail": {
+     "defines": [
+      "V"
+     ],
+     "objective_latex": "",
+     "choice_variables": [],
+     "constraints_latex": [],
+     "lagrangian_latex": "",
+     "focs_latex": [],
+     "multiplier_elimination_latex": [],
+     "solution_latex": "",
+     "lemma_id": "",
+     "lemma_revision": 0,
+     "generalization": "",
+     "unknowns": [],
+     "equations": [],
+     "numeraire": "",
+     "existence_conditions_latex": [],
+     "why_numeric": "",
+     "iteration_latex": [],
+     "damping": "",
+     "stopping_rule": "",
+     "hat_definitions_latex": [],
+     "welfare_cross_check": ""
+    }
+   },
+   {
+    "id": "l3",
+    "section": "lemma",
+    "type": "algebra",
+    "title": "间接效用",
+    "premises": [
+     "l1",
+     "l2"
+    ],
+    "paper_equation": "",
+    "origin": "ai_supplement",
+    "evidence": [],
+    "operation": "最优需求代回效用",
+    "explanation": "",
+    "intermediate_latex": [],
+    "result_latex": "间接效用",
+    "results": [
+     {
+      "lhs": "V",
+      "rhs": "v/(P**alpha*r**(1-alpha))"
+     }
+    ],
+    "checks": [
+     {
+      "kind": "identity",
+      "result_index": 0,
+      "use": [
+       {
+        "step": "l2",
+        "direction": "forward"
+       },
+       {
+        "step": "l1",
+        "direction": "forward"
+       }
+      ],
+      "solve_from": [],
+      "unknowns": [],
+      "sizes": [],
+      "objective": "",
+      "sense": "",
+      "constraints": [],
+      "choice_variables": [],
+      "multipliers": [],
+      "solution": [],
+      "expression": "",
+      "scaled": [],
+      "degree": "",
+      "note": ""
+     }
+    ],
+    "uncheckable_reason": "",
+    "detail": {
+     "defines": [],
+     "objective_latex": "",
+     "choice_variables": [],
+     "constraints_latex": [],
+     "lagrangian_latex": "",
+     "focs_latex": [],
+     "multiplier_elimination_latex": [],
+     "solution_latex": "",
+     "lemma_id": "",
+     "lemma_revision": 0,
+     "generalization": "",
+     "unknowns": [],
+     "equations": [],
+     "numeraire": "",
+     "existence_conditions_latex": [],
+     "why_numeric": "",
+     "iteration_latex": [],
+     "damping": "",
+     "stopping_rule": "",
+     "hat_definitions_latex": [],
+     "welfare_cross_check": ""
+    }
+   }
+  ],
+  "notes": ""
+ },
+ "ces_two_good": {
+  "name": "两商品 CES 支出最小化",
+  "statement": "给定综合数量，两商品 CES 支出最小化给出需求 c_k=(p_k/P)^{-σ}C，乘子等于价格指数，最小支出为 PC。",
+  "statement_latex": "c_k=\\left(\\frac{p_k}{P}\\right)^{-\\sigma}C,\\ P=(p_1^{1-\\sigma}+p_2^{1-\\sigma})^{\\frac{1}{1-\\sigma}}",
+  "applicability": "两种商品、σ>1；多品种/连续统版本须以 lemma_instance 推广",
+  "symbols": [
+   {
+    "name": "c1",
+    "latex": "c1",
+    "meaning": "商品1数量",
+    "role": "endogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "c2",
+    "latex": "c2",
+    "meaning": "商品2数量",
+    "role": "endogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "p1",
+    "latex": "p1",
+    "meaning": "商品1价格",
+    "role": "exogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "p2",
+    "latex": "p2",
+    "meaning": "商品2价格",
+    "role": "exogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "C",
+    "latex": "C",
+    "meaning": "目标综合数量",
+    "role": "exogenous",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "sigma",
+    "latex": "\\sigma",
+    "meaning": "替代弹性",
+    "role": "parameter",
+    "domain": "gt_one",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "P",
+    "latex": "P",
+    "meaning": "CES 价格指数",
+    "role": "definition",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "lam",
+    "latex": "\\lambda",
+    "meaning": "乘子",
+    "role": "multiplier",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   }
+  ],
+  "assumptions": [
+   {
+    "id": "L1",
+    "category": "preferences",
+    "statement": "两商品 CES 数量指数，替代弹性 σ>1",
+    "latex": "",
+    "formulas": [],
+    "origin": "ai_supplement",
+    "evidence": []
+   }
+  ],
+  "steps": [
+   {
+    "id": "l1",
+    "section": "lemma",
+    "type": "definition",
+    "title": "价格指数定义",
+    "premises": [
+     "L1"
+    ],
+    "paper_equation": "",
+    "origin": "ai_supplement",
+    "evidence": [],
+    "operation": "",
+    "explanation": "",
+    "intermediate_latex": [],
+    "result_latex": "价格指数定义",
+    "results": [
+     {
+      "lhs": "P",
+      "rhs": "(p1**(1-sigma)+p2**(1-sigma))**(1/(1-sigma))"
+     }
+    ],
+    "checks": [],
+    "uncheckable_reason": "",
+    "detail": {
+     "defines": [
+      "P"
+     ],
+     "objective_latex": "",
+     "choice_variables": [],
+     "constraints_latex": [],
+     "lagrangian_latex": "",
+     "focs_latex": [],
+     "multiplier_elimination_latex": [],
+     "solution_latex": "",
+     "lemma_id": "",
+     "lemma_revision": 0,
+     "generalization": "",
+     "unknowns": [],
+     "equations": [],
+     "numeraire": "",
+     "existence_conditions_latex": [],
+     "why_numeric": "",
+     "iteration_latex": [],
+     "damping": "",
+     "stopping_rule": "",
+     "hat_definitions_latex": [],
+     "welfare_cross_check": ""
+    }
+   },
+   {
+    "id": "l2",
+    "section": "lemma",
+    "type": "optimization",
+    "title": "CES 需求",
+    "premises": [
+     "L1",
+     "l1"
+    ],
+    "paper_equation": "",
+    "origin": "ai_supplement",
+    "evidence": [],
+    "operation": "",
+    "explanation": "",
+    "intermediate_latex": [],
+    "result_latex": "CES 需求",
+    "results": [
+     {
+      "lhs": "c1",
+      "rhs": "(p1/P)**(-sigma)*C"
+     },
+     {
+      "lhs": "c2",
+      "rhs": "(p2/P)**(-sigma)*C"
+     }
+    ],
+    "checks": [
+     {
+      "kind": "optimization",
+      "result_index": 0,
+      "use": [
+       {
+        "step": "l1",
+        "direction": "forward"
+       }
+      ],
+      "solve_from": [],
+      "unknowns": [],
+      "sizes": [],
+      "objective": "p1*c1+p2*c2",
+      "sense": "min",
+      "constraints": [
+       "(c1**((sigma-1)/sigma)+c2**((sigma-1)/sigma))**(sigma/(sigma-1))-C"
+      ],
+      "choice_variables": [
+       "c1",
+       "c2"
+      ],
+      "multipliers": [
+       "lam"
+      ],
+      "solution": [
+       {
+        "lhs": "c1",
+        "rhs": "(p1/P)**(-sigma)*C"
+       },
+       {
+        "lhs": "c2",
+        "rhs": "(p2/P)**(-sigma)*C"
+       },
+       {
+        "lhs": "lam",
+        "rhs": "P"
+       }
+      ],
+      "expression": "",
+      "scaled": [],
+      "degree": "",
+      "note": ""
+     }
+    ],
+    "uncheckable_reason": "",
+    "detail": {
+     "defines": [],
+     "objective_latex": "\\min\\ p_1c_1+p_2c_2",
+     "choice_variables": [
+      "c1",
+      "c2"
+     ],
+     "constraints_latex": [
+      "(c_1^{\\rho}+c_2^{\\rho})^{1/\\rho}=C,\\ \\rho=(\\sigma-1)/\\sigma"
+     ],
+     "lagrangian_latex": "\\mathcal L=p_1c_1+p_2c_2-\\lambda[(c_1^\\rho+c_2^\\rho)^{1/\\rho}-C]",
+     "focs_latex": [
+      "p_1=\\lambda C^{1-\\rho}c_1^{\\rho-1}",
+      "p_2=\\lambda C^{1-\\rho}c_2^{\\rho-1}"
+     ],
+     "multiplier_elimination_latex": [
+      "c_1/c_2=(p_1/p_2)^{-\\sigma}",
+      "\\lambda=P"
+     ],
+     "solution_latex": "c_k=(p_k/P)^{-\\sigma}C",
+     "lemma_id": "",
+     "lemma_revision": 0,
+     "generalization": "",
+     "unknowns": [],
+     "equations": [],
+     "numeraire": "",
+     "existence_conditions_latex": [],
+     "why_numeric": "",
+     "iteration_latex": [],
+     "damping": "",
+     "stopping_rule": "",
+     "hat_definitions_latex": [],
+     "welfare_cross_check": ""
+    }
+   },
+   {
+    "id": "l3",
+    "section": "lemma",
+    "type": "algebra",
+    "title": "最小支出",
+    "premises": [
+     "l1",
+     "l2"
+    ],
+    "paper_equation": "",
+    "origin": "ai_supplement",
+    "evidence": [],
+    "operation": "需求代回支出",
+    "explanation": "",
+    "intermediate_latex": [],
+    "result_latex": "最小支出",
+    "results": [
+     {
+      "lhs": "p1*c1+p2*c2",
+      "rhs": "P*C"
+     }
+    ],
+    "checks": [
+     {
+      "kind": "identity",
+      "result_index": 0,
+      "use": [
+       {
+        "step": "l2",
+        "direction": "forward"
+       },
+       {
+        "step": "l1",
+        "direction": "forward"
+       }
+      ],
+      "solve_from": [],
+      "unknowns": [],
+      "sizes": [],
+      "objective": "",
+      "sense": "",
+      "constraints": [],
+      "choice_variables": [],
+      "multipliers": [],
+      "solution": [],
+      "expression": "",
+      "scaled": [],
+      "degree": "",
+      "note": ""
+     }
+    ],
+    "uncheckable_reason": "",
+    "detail": {
+     "defines": [],
+     "objective_latex": "",
+     "choice_variables": [],
+     "constraints_latex": [],
+     "lagrangian_latex": "",
+     "focs_latex": [],
+     "multiplier_elimination_latex": [],
+     "solution_latex": "",
+     "lemma_id": "",
+     "lemma_revision": 0,
+     "generalization": "",
+     "unknowns": [],
+     "equations": [],
+     "numeraire": "",
+     "existence_conditions_latex": [],
+     "why_numeric": "",
+     "iteration_latex": [],
+     "damping": "",
+     "stopping_rule": "",
+     "hat_definitions_latex": [],
+     "welfare_cross_check": ""
+    }
+   }
+  ],
+  "notes": ""
+ },
+ "frechet_max": {
+  "name": "Fréchet 极值：选择概率与期望最大值",
+  "statement": "两个独立 Fréchet 冲击 F_k(x)=exp(-T_k x^{-θ})：最大值仍为 Fréchet，尺度相加；选择概率为 T_k/ΣT；期望最大值为 Γ((θ-1)/θ)(ΣT)^{1/θ}。",
+  "statement_latex": "\\Pr(k)=\\frac{T_k}{T_1+T_2},\\ E[\\max]=\\Gamma\\left(\\frac{\\theta-1}{\\theta}\\right)(T_1+T_2)^{1/\\theta}",
+  "applicability": "两个独立冲击、θ>1；多选项/连续选择须以 lemma_instance 推广",
+  "symbols": [
+   {
+    "name": "T1",
+    "latex": "T1",
+    "meaning": "选项1尺度",
+    "role": "parameter",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "T2",
+    "latex": "T2",
+    "meaning": "选项2尺度",
+    "role": "parameter",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "theta",
+    "latex": "\\theta",
+    "meaning": "形状参数",
+    "role": "parameter",
+    "domain": "gt_one",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   },
+   {
+    "name": "x",
+    "latex": "x",
+    "meaning": "效用水平",
+    "role": "variable",
+    "domain": "positive",
+    "indices": [],
+    "range": "",
+    "section": "lemma",
+    "note": ""
+   }
+  ],
+  "assumptions": [
+   {
+    "id": "L1",
+    "category": "other",
+    "statement": "冲击独立，F_k(x)=exp(-T_k x^{-θ})",
+    "latex": "",
+    "formulas": [],
+    "origin": "ai_supplement",
+    "evidence": []
+   }
+  ],
+  "steps": [
+   {
+    "id": "l1",
+    "section": "lemma",
+    "type": "algebra",
+    "title": "最大值分布",
+    "premises": [
+     "L1"
+    ],
+    "paper_equation": "",
+    "origin": "ai_supplement",
+    "evidence": [],
+    "operation": "独立分布函数相乘",
+    "explanation": "",
+    "intermediate_latex": [],
+    "result_latex": "最大值分布",
+    "results": [
+     {
+      "lhs": "exp(-T1*x**(-theta))*exp(-T2*x**(-theta))",
+      "rhs": "exp(-(T1+T2)*x**(-theta))"
+     }
+    ],
+    "checks": [
+     {
+      "kind": "identity",
+      "result_index": 0,
+      "use": [],
+      "solve_from": [],
+      "unknowns": [],
+      "sizes": [],
+      "objective": "",
+      "sense": "",
+      "constraints": [],
+      "choice_variables": [],
+      "multipliers": [],
+      "solution": [],
+      "expression": "",
+      "scaled": [],
+      "degree": "",
+      "note": ""
+     }
+    ],
+    "uncheckable_reason": "",
+    "detail": {
+     "defines": [],
+     "objective_latex": "",
+     "choice_variables": [],
+     "constraints_latex": [],
+     "lagrangian_latex": "",
+     "focs_latex": [],
+     "multiplier_elimination_latex": [],
+     "solution_latex": "",
+     "lemma_id": "",
+     "lemma_revision": 0,
+     "generalization": "",
+     "unknowns": [],
+     "equations": [],
+     "numeraire": "",
+     "existence_conditions_latex": [],
+     "why_numeric": "",
+     "iteration_latex": [],
+     "damping": "",
+     "stopping_rule": "",
+     "hat_definitions_latex": [],
+     "welfare_cross_check": ""
+    }
+   },
+   {
+    "id": "l2",
+    "section": "lemma",
+    "type": "algebra",
+    "title": "选择概率",
+    "premises": [
+     "L1"
+    ],
+    "paper_equation": "",
+    "origin": "ai_supplement",
+    "evidence": [],
+    "operation": "选项1取值 x 的密度乘以选项2小于 x 的概率并积分",
+    "explanation": "",
+    "intermediate_latex": [],
+    "result_latex": "选择概率",
+    "results": [
+     {
+      "lhs": "Integral(T1*theta*x**(-theta-1)*exp(-T1*x**(-theta))*exp(-T2*x**(-theta)),(x,0,oo))",
+      "rhs": "T1/(T1+T2)"
+     }
+    ],
+    "checks": [
+     {
+      "kind": "numeric",
+      "result_index": 0,
+      "use": [],
+      "solve_from": [],
+      "unknowns": [],
+      "sizes": [],
+      "objective": "",
+      "sense": "",
+      "constraints": [],
+      "choice_variables": [],
+      "multipliers": [],
+      "solution": [],
+      "expression": "",
+      "scaled": [],
+      "degree": "",
+      "note": ""
+     }
+    ],
+    "uncheckable_reason": "",
+    "detail": {
+     "defines": [],
+     "objective_latex": "",
+     "choice_variables": [],
+     "constraints_latex": [],
+     "lagrangian_latex": "",
+     "focs_latex": [],
+     "multiplier_elimination_latex": [],
+     "solution_latex": "",
+     "lemma_id": "",
+     "lemma_revision": 0,
+     "generalization": "",
+     "unknowns": [],
+     "equations": [],
+     "numeraire": "",
+     "existence_conditions_latex": [],
+     "why_numeric": "",
+     "iteration_latex": [],
+     "damping": "",
+     "stopping_rule": "",
+     "hat_definitions_latex": [],
+     "welfare_cross_check": ""
+    }
+   },
+   {
+    "id": "l3",
+    "section": "lemma",
+    "type": "algebra",
+    "title": "期望最大值",
+    "premises": [
+     "l1"
+    ],
+    "paper_equation": "",
+    "origin": "ai_supplement",
+    "evidence": [],
+    "operation": "对最大值分布求期望，换元得伽马函数",
+    "explanation": "",
+    "intermediate_latex": [],
+    "result_latex": "期望最大值",
+    "results": [
+     {
+      "lhs": "Integral(x*theta*(T1+T2)*x**(-theta-1)*exp(-(T1+T2)*x**(-theta)),(x,0,oo))",
+      "rhs": "gamma((theta-1)/theta)*(T1+T2)**(1/theta)"
+     }
+    ],
+    "checks": [
+     {
+      "kind": "numeric",
+      "result_index": 0,
+      "use": [],
+      "solve_from": [],
+      "unknowns": [],
+      "sizes": [],
+      "objective": "",
+      "sense": "",
+      "constraints": [],
+      "choice_variables": [],
+      "multipliers": [],
+      "solution": [],
+      "expression": "",
+      "scaled": [],
+      "degree": "",
+      "note": ""
+     }
+    ],
+    "uncheckable_reason": "",
+    "detail": {
+     "defines": [],
+     "objective_latex": "",
+     "choice_variables": [],
+     "constraints_latex": [],
+     "lagrangian_latex": "",
+     "focs_latex": [],
+     "multiplier_elimination_latex": [],
+     "solution_latex": "",
+     "lemma_id": "",
+     "lemma_revision": 0,
+     "generalization": "",
+     "unknowns": [],
+     "equations": [],
+     "numeraire": "",
+     "existence_conditions_latex": [],
+     "why_numeric": "",
+     "iteration_latex": [],
+     "damping": "",
+     "stopping_rule": "",
+     "hat_definitions_latex": [],
+     "welfare_cross_check": ""
+    }
+   }
+  ],
+  "notes": ""
+ }
+}
