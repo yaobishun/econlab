@@ -73,6 +73,14 @@ class DerivationStage(unittest.TestCase):
         self.assertEqual(state['status'],'blocked')
         self.assertTrue(any('s11' in g for g in state['gaps']))
 
+    def test_assumptions_awaiting_review_are_not_sent_back_for_repair(self):
+        scope=self.scope_answer()
+        scope['assumptions'].append(fx.assumption('A9','markets','Domestic trade is free',[fx.eq('d[n,n]','1')],origin='ai_supplement'))
+        state=self.run_stage([scope,empty_patch(steps_add=fx.qse_chain()['steps'])])
+        self.assertEqual([k for k,_,_ in self.prompts],['derivation_scope','derivation_section'])   # no repair turn
+        self.assertEqual(state['status'],'awaiting_review')
+        self.assertIn('A9',{i['step_id'] for i in derivation.gate(self.pid)['blocking']})
+
     def test_researcher_scope_overrides_agent_scope(self):
         derivation_agent.set_scope(self.pid,['3'],'Main text model only')
         answer=self.scope_answer();answer['scope']={'sections':['3','4'],'notes':'agent guess'}
