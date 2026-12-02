@@ -746,34 +746,101 @@ def feedback(pid):
     return items
 
 
+_STATUS_ZH={'verified':'机器核验通过','declared':'定义 / 原文条件','needs_review':'待人工审核','reviewed':'人工审核通过',
+    'rejected':'人工审核退回','failed':'核验失败','invalid':'结构不合格'}
+_TYPE_ZH={'definition':'定义','optimization':'最优化','algebra':'代数变换','lemma_instance':'引理实例化',
+    'equilibrium':'均衡系统','algorithm':'求解算法','counterfactual':'反事实'}
+_ORIGIN_ZH={'paper_explicit':'原文明示','paper_implicit':'原文隐含','ai_supplement':'AI 补充'}
+_CHECK_ZH={'identity':'恒等式','numeric':'数值探针','solve':'解方程','optimization':'一阶条件','homogeneity':'齐次性'}
+_CHECK_STATUS_ZH={'pass':'通过','fail':'不成立','inconclusive':'无法判定','error':'检查出错'}
+_METHOD_ZH={'symbolic':'符号运算','numeric':'随机数值','worker':'核验进程'}
+
+
+def _bare_latex(latex):
+    r"""Strip delimiters agents often include ($…$, $$…$$, \[…\], \(…\)) and a trailing full stop."""
+    text=(latex or '').strip()
+    for _ in range(3):
+        m=re.fullmatch(r'\$\$(.*)\$\$\.?|\$(.*)\$\.?|\\\[(.*)\\\]\.?|\\\((.*)\\\)\.?',text,re.S)
+        if not m:break
+        text=next(g for g in m.groups() if g is not None).strip()
+    return re.sub(r'[.。]$','',text)
+
+
+def _natural(sid):
+    return [int(t) if t.isdigit() else t for t in re.split(r'(\d+)',sid)]
+
+
 def render_markdown(record):
-    doc=record['document']
+    """Expert-readable derivation document: every step with status, formulas and check results."""
+    doc=record['document'];report=record['verification'];gate=record.get('gate') or {}
     sections=list(dict.fromkeys([*doc['scope']['sections'],*(s['section'] for s in doc['steps'])]))
-    lines=['# Derivation']
+    def block(latex):
+        latex=_bare_latex(latex)
+        return ['','$$',latex,'$$'] if latex and latex!='none' else []
+    counts=gate.get('counts') or report.get('counts') or {}
+    lines=['# 理论推导链','',f"版本 {record['revision']} · 推导闸门：{'已通过' if gate.get('passed') else '未通过'} · "+
+        ' · '.join(f'{_STATUS_ZH.get(k,k)} {n}' for k,n in sorted(counts.items())),
+        '','状态说明：“机器核验通过”指宿主用 SymPy 符号运算或随机数值独立验算成立；“定义 / 原文条件”为命名或原文给出的条件；“待人工审核”为机器无法完整核验、须研究员确认的步骤。']
+    reviews=record.get('assumption_reviews') or {}
+    if doc['assumptions']:
+        lines.extend(['','## 假设清单'])
+        for a in doc['assumptions']:
+            flag=''
+            if a['id'] in reviews:
+                r=reviews[a['id']].get('review')
+                flag='（AI 补充的公式型假设，'+('研究员已认可' if r and r['decision']=='accept' else '研究员已退回' if r else '待研究员认可')+'）'
+            lines.extend(['',f"- **{a['id']}**（{a['category']} · {_ORIGIN_ZH.get(a['origin'],a['origin'])}）{a['statement']}{flag}"])
+            if a['latex']:lines.extend(['',f"  ${_bare_latex(a['latex'])}$"])
+    equations=report.get('equations',{})
+    if doc['paper_equations']:
+        lines.extend(['','## 原文公式覆盖','','| 原文式 | 节 | 推导到达步骤 | 状态 |','|---|---|---|---|'])
+        for e in doc['paper_equations']:
+            q=equations.get(e['label'],{});sid=q.get('covered_by')
+            st=report['steps'].get(sid,{}) if sid else {}
+            lines.append(f"| {e['label']} | {e['section']} | {sid or ('未覆盖' if e['in_scope'] else '范围外')} | {_STATUS_ZH.get(st.get('effective_status',st.get('status','')),'')} |")
     for section in sections:
-        lines.extend(['',f'## Section {section}'])
-        for step in doc['steps']:
-            if step['section']!=section:continue
-            sid=step['id']
-            status=record['verification']['steps'][sid]
-            label=step['paper_equation']
-            lines.extend(['',f"### {sid} {step['title']} {label}".rstrip(),'',
-                          'Status: '+status.get('effective_status',status['status'])])
-            if step['premises']:lines.extend(['','Premises: '+', '.join(step['premises'])])
-            for field in ('operation','explanation'):
-                if step[field]:lines.extend(['',step[field]])
-            detail=step['detail']
-            for field in ('generalization','why_numeric'):
-                if detail[field]:lines.extend(['',detail[field]])
-            formulas=[detail['objective_latex'],*detail['constraints_latex'],detail['lagrangian_latex'],
-                      *detail['focs_latex'],*detail['multiplier_elimination_latex'],detail['solution_latex'],
-                      *detail['hat_definitions_latex'],*detail['existence_conditions_latex'],detail['numeraire'],
-                      *detail['iteration_latex'],*step['intermediate_latex'],step['result_latex']]
-            for latex in formulas:
-                if latex and latex!='none':lines.extend(['','$$',latex,'$$'])
-            for field in ('damping','stopping_rule','welfare_cross_check'):
-                if detail[field]:lines.extend(['',field.replace('_',' ').capitalize()+': '+detail[field]])
-            if step['uncheckable_reason']:lines.extend(['',step['uncheckable_reason']])
+        lines.extend(['',f'## 第 {section} 节'])
+        for step in sorted((s for s in doc['steps'] if s['section']==section),key=lambda s:_natural(s['id'])):
+            sid=step['id'];entry=report['steps'].get(sid,{});status=entry.get('effective_status',entry.get('status',''))
+            label=f"　原文式 {step['paper_equation']}" if step['paper_equation'] else ''
+            lines.extend(['',f"### {sid}　{step['title']}{label}",'',
+                f"类型：{_TYPE_ZH.get(step['type'],step['type'])} · 来源：{_ORIGIN_ZH.get(step['origin'],step['origin'])} · 状态：**{_STATUS_ZH.get(status,status)}**"
+                +(f" · 前置：{', '.join(step['premises'])}" if step['premises'] else '')])
+            if step['operation']:lines.extend(['',f"操作：{step['operation']}"])
+            if step['explanation']:lines.extend(['',step['explanation']])
+            d=step['detail']
+            if step['type']=='optimization':
+                lines.extend(['','目标：',*block(d['objective_latex']),'','约束：'])
+                for c in d['constraints_latex']:lines.extend(block(c) if c!='none' else ['','无约束'])
+                lines.extend(['','拉格朗日函数：',*block(d['lagrangian_latex']),'','一阶条件：'])
+                for f in d['focs_latex']:lines.extend(block(f))
+                if d['multiplier_elimination_latex']:
+                    lines.extend(['','消去乘子：'])
+                    for f in d['multiplier_elimination_latex']:lines.extend(block(f))
+                lines.extend(['','最优解：',*block(d['solution_latex'])])
+            if step['type']=='lemma_instance':lines.extend(['',f"引用引理 `{d['lemma_id']}` 第 {d['lemma_revision']} 版。推广：{d['generalization']}"])
+            if step['type']=='equilibrium':
+                lines.extend(['',f"未知量：{', '.join(d['unknowns'])} · 均衡方程：{', '.join(d['equations'])}",'','计价单位：',*block(d['numeraire']),'','存在性 / 唯一性条件：'])
+                for f in d['existence_conditions_latex']:lines.extend(block(f))
+            if step['type']=='algorithm':
+                lines.extend(['',f"为何数值求解：{d['why_numeric']}"])
+                for f in d['iteration_latex']:lines.extend(block(f))
+                lines.extend(['',f"阻尼：{d['damping']} · 停止规则：{d['stopping_rule']}"])
+            if step['type']=='counterfactual':
+                for f in d['hat_definitions_latex']:lines.extend(block(f))
+                if d['welfare_cross_check']:lines.extend(['',f"福利交叉核对：{d['welfare_cross_check']}"])
+            if step['intermediate_latex']:
+                lines.extend(['','中间式：'])
+                for f in step['intermediate_latex']:lines.extend(block(f))
+            lines.extend(['','结果：',*block(step['result_latex'])])
+            checks=entry.get('checks',[])
+            if checks:
+                lines.extend(['','机器核验：'])
+                for c in checks:
+                    lines.append(f"- {_CHECK_ZH.get(c['kind'],c['kind'])}：{_CHECK_STATUS_ZH.get(c['status'],c['status'])}（{_METHOD_ZH.get(c.get('method'),c.get('method') or '')}）")
+            elif step['uncheckable_reason']:lines.extend(['',f"无法机器核验的原因：{step['uncheckable_reason']}"])
+            review=entry.get('review')
+            if review:lines.extend(['',f"人工审核：{review['reviewer']}（{'通过' if review['decision']=='accept' else '退回'}）{review['opinion']}"])
     return '\n'.join(lines)+'\n'
 
 

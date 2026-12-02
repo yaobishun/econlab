@@ -6,8 +6,10 @@ const derivationOrigins={paper_explicit:'原文明示',paper_implicit:'原文隐
 const checkKinds={identity:'恒等式',numeric:'数值探针',solve:'解方程',optimization:'一阶条件',homogeneity:'齐次性'};
 const lemmaStatuses={draft:'草稿（核验未通过）',machine_verified:'机器核验通过 · 待批准',approved:'已批准，可引用'};
 function derivationBadge(status){return `<span class="badge ${['verified','declared','reviewed'].includes(status)?'good':['failed','invalid','rejected'].includes(status)?'bad':''}">${esc(derivationStatuses[status]||status)}</span>`}
-function mathBlock(latex){return latex?`<div class="formula">$$${esc(latex)}$$</div>`:''}
-function mathInline(latex){return latex?`$${esc(latex)}$`:''}
+// Agents often send LaTeX that already carries $…$, $$…$$, \[…\] or \(…\) delimiters (and a trailing full stop).
+function bareLatex(latex){let t=String(latex||'').trim();for(let k=0;k<3;k++){const m=t.match(/^\$\$([\s\S]*)\$\$\.?$/)||t.match(/^\$([\s\S]*)\$\.?$/)||t.match(/^\\\[([\s\S]*)\\\]\.?$/)||t.match(/^\\\(([\s\S]*)\\\)\.?$/);if(!m)break;t=m[1].trim()}return t.replace(/[.。]$/,'')}
+function mathBlock(latex){const t=bareLatex(latex);return t&&t!=='none'?`<div class="formula">$$${esc(t)}$$</div>`:''}
+function mathInline(latex){const t=bareLatex(latex);return t&&t!=='none'?`$${esc(t)}$`:''}
 function derivationSummaryHtml(p){
  const d=p.derivation;if(!d||!d.required)return '';
  return `<div class="notice">理论推导链：${d.passed?'<strong>已通过闸门</strong>':'<strong>未通过闸门</strong>，求解与数据阶段暂不开放'} · 版本 ${d.revision||0}${d.blocking?' · '+d.blocking+' 处待处理':''} · 见“理论推导链”标签页</div>`;
@@ -19,6 +21,8 @@ function shortReason(text){
  if(/^[\w.\[\]]+: (fail|inconclusive|error):?$/.test(t)||/checks\[\d+\]: fail:?$/.test(t))t='';
  if(!t&&/counterexample/.test(String(text)))t='代入随机数值后等式不成立，见步骤内反例';
  if(t==='human review required')t='机器无法完整核验，需要研究员审核';
+ if(/assumption_review/.test(String(text)))t=/rejected/.test(String(text))?'研究员已退回此假设':'AI 补充的公式型假设，须研究员认可后才能作为核验前提';
+ if(/assumption_review/.test(String(text)))t=/rejected/.test(String(text))?'研究员已退回此假设':'AI 补充的公式型假设，须研究员认可后才能作为核验前提';
  return t.slice(0,160)}
 function counterexampleHtml(x){
  if(!x||!x.symbols)return x?`<pre>${esc(JSON.stringify(x,null,1))}</pre>`:'';
