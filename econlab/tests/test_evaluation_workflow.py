@@ -120,6 +120,28 @@ class EvaluationFlow(unittest.TestCase):
         self.assertEqual(capped,{'E2','E3','E4','C3'})                   # numeric checkpoints need host evidence
         self.assertAlmostEqual(v['score']['total'],100-11.5)
 
+    def test_invented_conclusions_and_scopes_are_ignored(self):
+        sub=evaluation_agent.snapshot_internal(self.pid);rubric=evaluation.rubric_get('process_v1')
+        ans=review_answer(rubric,evaluation_agent.single_basis(),['chain:coverage'])
+        ans['conclusions']=[{'conclusion_id':'external_welfare','direction':'consistent','ranking':'na','magnitude':'na','evidence':[],'note':''}]
+        ans['scope_status']=[{'scope':'Q9','status':'complete','note':''}]
+        ans['verdicts'].append({**ans['verdicts'][0],'scope':'Q9'})
+        with self.agent([ans]):out=evaluation_agent.run_review(self.job('evaluation_review'),self.pid,{'submission_id':sub['id'],'basis':'single'})
+        v=evaluation_agent.review_detail(self.pid,out['review_id'])['review']
+        self.assertEqual(v['conclusions'],[]);self.assertIn('external_welfare',v['raw'])
+        self.assertIn('没有预设的待检验结论',self.calls[-1]['prompt'])
+
+    def test_trace_scenarios_map_variables_from_one_file(self):
+        b=self.propose_and_confirm();doc=copy.deepcopy(b['document'])
+        content=json.loads(data_file());content['cL']=[x*2 for x in content['L']]
+        asset=catalog.add_asset(self.pid,'two.json',json.dumps(content).encode(),'data');src=[{'alias':'g','ref':'asset:'+asset['id']}]
+        doc['traces']=[{'id':'t','label':'t','quantities':[{'id':'L','label':'人口','expr':'L','unit':''}],'point':{'select':'argmax','expr':'L','scenario':'b'},
+            'scenarios':[{'id':'b','label':'基准','sources':src,'define':[{'name':'L','expr':'g.L'}]},{'id':'c','label':'反事实','sources':src,'define':[{'name':'L','expr':'g.cL'}]}]}]
+        evaluation.basis_save(self.pid,doc,b['revision'],'R','trace')
+        evaluation_agent.compute_evidence(self.pid)
+        row=evaluation_agent.current_evidence(self.pid)['trace'][0]['evidence']['payload']['rows'][0]
+        self.assertAlmostEqual(row['change_pct']['c'],100.0)
+
     def test_api(self):
         from fastapi.testclient import TestClient
         from app import app

@@ -98,6 +98,8 @@ def compute_evidence(pid,progress=lambda text:None):
             for sc in spec['scenarios']:
                 data={}
                 for s in sc['sources']:data.update(_source_data(s['ref'],s.get('alias',''),cache))
+                # Scenario variables stored under different names in one file (L, cL, ccL) are mapped to common names.
+                data.update({d['name']:equilibrium_check.data_eval(d['expr'],data) for d in sc.get('define',[])})
                 scenarios.append({'id':sc['id'],'label':sc['label'],'data':data})
             result=equilibrium_check.trace({k:spec[k] for k in ('quantities','point','grid') if k in spec},scenarios)
         except (ValueError,OSError) as exc:result={'point':None,'rows':[],'errors':[str(exc)]}
@@ -225,6 +227,8 @@ REVIEW=obj({'summary':S,'verdicts':arr(VERDICT),'conclusions':arr(CONCLUSION),'s
 REVIEWER_RULES='''你是独立的经济学审稿人，没有参与这份复现的撰写。按给定评分细则逐个检查点评审，只评价、不修改材料。
 规则：
 1. 每个检查点给一个档位：full（完整满足）、half（部分满足）、zero（未满足）、pending（材料里找不到判断所需的证据，待核实）。严格依据检查点的 criteria/full/half/zero 文字。
+   档位要果断，不要把“一半”当默认值：检查点的要求实质上已经满足、只差不影响判断的细节 → full，细节写进 finding（severity=minor）；不要因为“还可以写得更完善”而给 half。
+   half 只用于主要部分已完成、但确有实质缺口的情况。检查点要求的内容基本缺失，或只有“已核对/已对应/误差很小”之类的声明而没有具体数值、代码位置或结果文件 → zero。
 2. 每个非 pending 的判断都必须在 evidence 中引用提交材料中真实存在的条目 id（如 p12、eq4、step:s3_03、res:baseline）。引不到证据就只能给 pending。宿主会核对每个 id，不存在的 id 会被删除并导致降为 pending。
 3. 只写“已核对”“误差很小”“结果一致”而没有具体数值或可核对的文件，不能算作数值证据。需要提交数值解、误差或代码一致性的检查点，以材料中实际给出的内容为准。
 4. 与原文对照时，以给出的原文页面阅读记录为准；与原文不同的地方要指出是哪一处。
@@ -246,6 +250,8 @@ def review_prompt(pid,rubric,basis,submission):
     return ('请审评下面这份论文复现材料。\n\n'+REVIEWER_RULES+
         '\n\n必须逐一给出判断的（检查点, scope）共 '+str(len(need))+' 项：'+store.encode(need)+
         '\n\n评价范围与研究问题：'+store.encode(scopes)+
+        ('\n本次为全文整体评价：没有预设的待检验结论和研究问题，conclusions 与 scope_status 返回空列表；与原文结论是否一致在 K3/K4 检查点中评价。' if basis['mode']=='single' else
+         '\nconclusions 只针对上面列出的结论 id；scope_status 只针对上面列出的研究问题 id。')+
         '\n\n提交材料（'+('EconLab 系统产出，host_verified=true 表示由宿主机器核验或实际运行产生' if submission['kind']=='internal' else '外部提交的复现报告，全部为作者叙述')+'）：'+store.encode(material)+
         '\n\n原文页面阅读记录：'+store.encode(notes))
 
@@ -264,7 +270,16 @@ def run_review(jid,pid,options):
     rubric=evaluation.rubric_get(basis['rubric']['id'],basis['rubric']['version'])
     catalog.job_update(jid,stage='独立审稿：按 '+rubric['title']+' 逐个检查点评审（新会话，不继承撰写上下文）')
     answer=engine.ask(jid,pid,review_prompt(pid,rubric,basis,sub),REVIEW,kind='evaluation_review',session=('review',jid))
-    review=evaluation.review_record(sid,basis,revision,answer['verdicts'],answer['conclusions'],answer['scope_status'],
+    # Keep only what the frozen basis asks for; anything else the reviewer invents stays in raw, never scored.
+    pairs={(c['id'],scope) for _,c,scope in applicable(rubric,basis)}
+    claims={k['id'] for q in basis['questions'] for k in q['conclusions']};scopes={q['id'] for q in basis['questions']}
+    seen=set();verdicts=[]
+    for v in answer['verdicts']:
+        key=(v['checkpoint_id'],v['scope'])
+        if key in pairs and key not in seen:seen.add(key);verdicts.append(v)
+    conclusions=list({c['conclusion_id']:c for c in answer['conclusions'] if c['conclusion_id'] in claims}.values())
+    status=list({x['scope']:x for x in answer['scope_status'] if x['scope'] in scopes}.values())
+    review=evaluation.review_record(sid,basis,revision,verdicts,conclusions,status,
         {'actor':'独立审稿 Agent','model':store.get_setting('model') or '','session':jid},json.dumps(answer,ensure_ascii=False))
     got=evaluation.review_get(review['id'],gates=gates(pid) if sub['kind']=='internal' else None)
     return {'status':'reviewed','review_id':review['id'],'total':got['score']['total'],'stage':f"审稿完成：{got['score']['total']:.1f} 分（门槛 {got['score']['threshold']}）"}
@@ -295,7 +310,7 @@ BASIS_ANSWER=obj({
   'traces':arr(obj({'id':S,'label':S,'quantities':arr(obj({'id':S,'label':S,'expr':S,'unit':S})),
      'point':obj({'select':enum('argmax','argmin','index'),'expr':S,'scenario':S,'mask':S,'index':{'type':'integer'}}),
      'grid_shape':arr({'type':'integer'}),'grid_order':enum('F','C',''),
-     'scenarios':arr(obj({'id':S,'label':S,'sources':arr(SOURCE)}))})),
+     'scenarios':arr(obj({'id':S,'label':S,'sources':arr(SOURCE),'define':arr(obj({'name':S,'expr':S}))}))})),
   'notes':S})
 
 
@@ -326,7 +341,7 @@ def propose_basis(jid,pid,options=None):
         'bindings 把推导链符号绑定到数据变量（expr 为数据表达式，可用 + - * / **、exp log sqrt abs、T(x) 转置、diag(x)、sum(x,axis)、x[:,0] 取列；axes 按数组轴顺序写出该轴对应符号的哪个下标名，如作者矩阵 tradesh 第一维是产地 i 则写 ["i","n"]，与声明顺序相同时留空）；'
         '标量参数可绑定数据或写入 scalars；masks 用于只在某国内部成立的条件（如 {"index":"n","expr":"Iwest==1"}，对该下标的自由位置与求和同时生效），按国家各建一个 case。'
         'sources 写数据来源 ref（asset:<id> 或 run:<id>，见数据目录），多个来源时用 alias 区分（表达式写 alias.var）。不要把方程的一边直接用另一边的公式算出来再绑定（那样是自证）；只绑定模型解出的原始变量和外生输入。\n'
-        '3) 单点追踪 traces：选一个代表性地点（如基准人口最多的城市），列出人口、工资、价格指数、地租、福利等在各情景下的值；scenarios 按 基准、各反事实 排列。\n'
+        '3) 单点追踪 traces：选一个代表性地点（如基准人口最多的城市），列出人口、工资、价格指数、地租、福利等在各情景下的值；scenarios 按 基准、各反事实 排列，放在同一条追踪里；各情景变量名不同时（如同一文件里的 L、cL、ccL），在每个情景的 define 中映射到共同名字（如 {"name":"L","expr":"g.cL"}），quantities 使用共同名字。\n'
         '没有合适数据时 residual_cases / traces 可以为空，在 notes 说明缺什么。\n\n'
         '评分细则维度：'+store.encode([{'id':d['id'],'title':d['title'],'points':d['points']} for d in rubric['dimensions']])+
         '\n当前评价依据（如有，研究员的修改要保留）：'+store.encode(current['document'] if current['revision'] else None)+
