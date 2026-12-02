@@ -422,3 +422,171 @@ parse(content: bytes, *, drop_colors=("FF0000",), drop_mode="annotations") -> {
   (Changed 2026-12-02 after the expert sample showed the criticised `V_n`
   equation itself in red: removing it would hide the error being calibrated.)
 * Empty paragraphs are skipped (they do not consume an id).
+
+
+---
+
+## D. P2.1 amendments (2026-12-02, review of P2 against the original requirements)
+
+Frozen interface for the second round. Plan: `plans/…/复查_合并方案.md`.
+Ownership: D.1 → `evaluation.py` (task E), D.2 → `equilibrium_check.py`
+(task F), D.3 → new `code_map.py` (task G). Everything else (agent, workflow,
+app, frontend, rubric JSON) is done separately. All existing tests must keep
+passing; where an existing test pins behaviour that D changes, D wins and the
+test is updated in the same task with a comment.
+
+### D.1 `evaluation.py`
+
+1. **Kinds.** Item kinds add `conclusion_check` and `code_map` (host kinds:
+   `host_verified` allowed like `residual`). Evidence kinds (`evidence_save`,
+   `evidence_list`) add `conclusion` and `code_map`. Both item kinds may appear
+   in a rubric's `full_requires`.
+2. **Default basis** uses rubric `{"id": "process_v2", "version": 1}` and has
+   `"conclusion_checks": []`. A stored basis without `conclusion_checks` reads
+   as `[]` (no rewrite of stored rows).
+3. **Conclusion checks in the basis** (`conclusion_checks`, list, optional):
+   ```jsonc
+   CHECK = {"id": "chk_q1_welfare", "conclusion_id": "Q1C1", "label": "两国福利上升",
+            "sources": [{"alias": "g", "ref": "asset:<id>|run:<id>"}],
+            "define": [{"name": "V0", "expr": "g.realwage"}],          // optional, may be []
+            "claims": [{"id": "west", "label": "西国", "expr": "g.cV_west/g.V_west-1",
+                        "expect": "positive|negative|nonnegative|nonpositive",
+                        "reduce": "all|share", "min_share": 0.5,       // min_share required iff share, 0 < x <= 1
+                        "mask": "", "tolerance": 0}]}                  // mask / tolerance optional ("" / 0)
+   ```
+   Validation: ids unique together with residual case and trace ids, same id
+   regex as residual cases; `conclusion_id` must be a conclusion of a question
+   in this basis (so single mode cannot have checks); `sources` non-empty, each
+   `ref` starting `asset:` or `run:`; ≥1 claim, claim ids unique within the
+   check; `expr` non-empty string; `define` names match
+   `[A-Za-z_][A-Za-z0-9_]*`; `tolerance` number ≥ 0.
+4. **Weight-0 questions are background.** They have **no applicable
+   checkpoints** (`review_record` treats verdicts for them like any other
+   non-applicable pair). In `score()` they appear in `scopes` with
+   `status: "background"`, `score: null`, `weight: 0`, `dimensions: []`; their
+   conclusions are recorded but never blocking; a scope status given for them
+   is accepted and ignored. They are not core-checked.
+5. **`not_started`** questions: score 0 and upper bound 0, and their
+   checkpoints are **not** added to `pending`; status stays `not_started`.
+6. **Adjudication with severity.**
+   `adjudicate(review_id, checkpoint_id, scope, tier, reviewer, opinion, severity=None)`.
+   `severity` ∈ blocking/major/minor/none or None. None ⇒ `none` when `tier`
+   is `full`, else the reviewer's severity. Stored (add the column with an
+   `ALTER TABLE` migration when missing; old rows read as NULL ⇒ the None rule).
+   `final_verdicts` carry the adjudicated `tier` **and** `severity`; the final
+   score uses both (a cleared blocking no longer blocks).
+7. **Conclusion and scope adjudication.**
+   `adjudicate_conclusion(review_id, conclusion_id, direction, ranking, magnitude, reviewer, opinion)`
+   and `adjudicate_scope(review_id, scope, status, reviewer, opinion)` (status
+   complete/partial/not_started; scope must be a question of the review's
+   basis; conclusion must be one of the review's conclusions). Latest wins,
+   history kept. Both return the review like `adjudicate`. `review_get` adds
+   `final_conclusions` and `final_scope_status` (every row has
+   `adjudicated: {reviewer, opinion, created}` or null); `final_score` is
+   computed from final verdicts, final conclusions and final scope status.
+8. **Score additions** (both `score` and `final_score`):
+   * each question scope with weight > 0 gets
+     `conclusions: {"agreement": x, "judged": y}` — `agreement` = Σ weight of
+     its conclusions judged consistent (direction consistent, and for target
+     `direction_rank` also ranking consistent); `judged` = Σ weight of
+     conclusions whose direction is not `pending` (both on the 0–100 weight
+     scale). Questions without conclusions, the common scope and the single
+     `all` scope get `conclusions: null`.
+   * top level `coverage`: questions mode → `{"completed_weight": Σ weight of
+     questions with status complete, "started_weight": Σ weight of questions
+     whose status is not not_started, "total_weight": 100}` (background
+     questions excluded); single mode → `null`.
+   * top level `result_total: null` (result-oriented scoring is P4).
+9. **Researcher sign-off (终审).**
+   `signoff(review_id, decision, reviewer, opinion, gates=None)`; decision
+   `accept|return`; reviewer non-empty. `accept` requires the final score with
+   these gates to pass and the review not to be stale, else `ValueError`
+   listing the reasons in Chinese. Stored with a digest over the final
+   verdict tiers+severities, final conclusions, final scope status, the gates
+   and the review's stale flag. `signoff_get(review_id, gates=None)` → latest
+   `{decision, reviewer, opinion, created, current}` or None (`current` false
+   when that digest no longer matches). `review_get(..., gates)` adds `signoff`
+   (same shape); `review_list` rows add `signoff: {"decision", "current"} | null`
+   (computed with gates None). `accepted_review(pid, gates=None)` → the newest
+   review of an `internal` submission whose latest sign-off is a current
+   `accept` (summary row as in `review_list`), or None.
+10. **Repair log.** `repair_log_save(pid, review_id, kind, summary, targets, outcome)`
+    (kind derivation/execution/report/other; targets list of str; summary and
+    outcome text) → id; `repair_log_list(pid, review_id=None)` newest first,
+    rows `{id, paper_id, review_id, kind, summary, targets, outcome, created}`.
+11. **Report** (`render_markdown`) adds: sign-off line (or “尚未终审”);
+    coverage line “已完成问题权重 x%，已开展 y%” in questions mode; per
+    question conclusion agreement; background questions listed as
+    “背景（不计分）”; final conclusions with their adjudication; a “返修记录”
+    section from this review's repair log; the line “结果导向评分：未开展（P4）”.
+
+### D.2 `equilibrium_check.conclusion_check`
+
+```python
+conclusion_check(spec: dict, data: dict, deadline: float = 60) -> CHECK_REPORT
+```
+`spec` = CHECK without `sources`; `data` = flat dict as for `data_eval`
+(already aliased, e.g. `g.L`). Steps: evaluate `define` in order with
+`data_eval` (results added to the namespace under their names); for each claim
+evaluate `expr` (scalar or array); if `mask` is non-empty evaluate it (bool or
+0/1 array broadcastable to the value's shape) and keep only masked elements.
+Any non-finite kept element ⇒ claim `error`. Comparison per element with
+`tolerance` t (default 0): positive `v > t`, negative `v < -t`, nonnegative
+`v ≥ -t`, nonpositive `v ≤ t`. `reduce: all` ⇒ pass iff ≥1 kept element and
+every kept element satisfies; `share` ⇒ pass iff ≥1 kept element and
+satisfied/kept ≥ `min_share`.
+```jsonc
+CHECK_REPORT = {"check_id", "conclusion_id", "label",
+  "status": "consistent|inconsistent|error",   // error if any claim errors or a define fails; else inconsistent if any claim fails
+  "claims": [{"id","label","expr","expect","reduce","status": "pass|fail|error",
+              "size": n, "satisfied": k, "share": k/n or null, "min": x|null, "max": x|null,
+              "value": x|null,                   // the scalar when size == 1
+              "error": ""}],
+  "errors": []}                                  // define failures etc.; never raises for data problems
+```
+Invalid spec structure (missing claims, bad expect/reduce, share without
+min_share) ⇒ `ValueError`. Deadline exceeded ⇒ remaining claims `error`
+“超时”. Must reuse `data_eval` (same whitelist; no new evaluator).
+
+### D.3 `code_map.py` (new, pure, no DB)
+
+```python
+index(files: dict[str, str]) -> list[UNIT]
+UNIT = {"file", "name", "kind": "function|class|method|script", "start", "end"}   // 1-based inclusive lines
+```
+* `.py`: `ast` — top-level functions (`function`), classes (`class`), methods
+  (`method`, name `Class.method`), nested functions (`function`, name
+  `outer.inner`); `end` = `end_lineno`. Syntax error ⇒ one `script` unit for
+  the whole file.
+* `.m`: MATLAB/Octave. `function` declarations (any signature form:
+  `function f`, `function y = f(x)`, `function [a,b] = f(x)`); block end found
+  by counting block keywords (`if for parfor while switch try function
+  classdef methods properties events enumeration spmd`) against `end` used as a
+  statement keyword, ignoring `%` line comments, `%{ … %}` block comments,
+  `...` continuation comments, string literals ('…' and "…"; a `'` directly
+  after an identifier, digit, `)`, `]`, `}`, `.` or another `'` is the transpose
+  operator, not a string), and `end` inside `()`/`{}`/`[]` (`x(end)`,
+  `a(2:end,:)`). Files whose functions have no closing `end`: a function ends
+  on the last non-blank line before the next `function` line (or file end).
+  Nested functions get `outer.inner`. Code before the first function that is
+  not blank/comment ⇒ a `script` unit from its first to its last code line.
+* Any other extension ⇒ one `script` unit for the whole file (name = file).
+  Empty / whitespace-only files ⇒ no units. Units sorted by (file, start).
+
+```python
+validate(mapping: list[dict], files: dict[str, str], max_lines: int = 60) -> MAP_REPORT
+mapping entry = {"step_id", "file", "start", "end", "note"}   // note optional
+MAP_REPORT = {"entries": [{"step_id","file","start","end","note","unit": "name or ''",
+                           "status": "ok|error","error": "","truncated": bool,
+                           "snippet": "  12| code\n  13| …"}],
+              "ok": n, "errors": n}
+```
+Errors (entry kept with `status: error`, empty snippet, Chinese message):
+unknown file; non-integer bounds (bool is not an integer); `start < 1`,
+`end < start`, `end` beyond the file's line count. Snippet = lines start..end,
+each `f"{n:>{w}}| {line}"` with w = max(4, digits of the file's line count),
+joined by `\n`, cut to the first `max_lines` lines (`truncated: true`).
+`unit` = name of the innermost unit fully containing the range, else of the
+innermost unit containing `start`, else `''`.
+`numbered(text, start, end) -> str` is the snippet helper (no truncation).
+Performance: index + validate of 20 files × 2,000 lines < 1 s.
