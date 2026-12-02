@@ -39,8 +39,8 @@
     "note": ""
    },
    {
-    "name": "",
-    "latex": "",
+    "name": "r",
+    "latex": "r",
     "meaning": "商品2价格",
     "role": "exogenous",
     "domain": "positive",
@@ -128,7 +128,7 @@
      },
      {
       "lhs": "h",
-      "rhs": "(1-alpha)*v/"
+      "rhs": "(1-alpha)*v/r"
      }
     ],
     "checks": [
@@ -158,7 +158,7 @@
        },
        {
         "lhs": "h",
-        "rhs": "(1-alpha)*v/"
+        "rhs": "(1-alpha)*v/r"
        },
        {
         "lhs": "mu",
@@ -190,7 +190,7 @@
      "multiplier_elimination_latex": [
       "PC+rh=\\frac{\\alpha+1-\\alpha}{\\mu}\\Rightarrow\\mu=1/v"
      ],
-     "solution_latex": "C=\\alpha v/P,\\ h=(1-\\alpha)v/",
+     "solution_latex": "C=\\alpha v/P,\\ h=(1-\\alpha)v/r",
      "lemma_id": "",
      "lemma_revision": 0,
      "generalization": "",
