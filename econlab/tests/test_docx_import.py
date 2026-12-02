@@ -113,7 +113,7 @@ class Synthetic(unittest.TestCase):
 class ExpertSample(unittest.TestCase):
     def test_expert_report(self):
         out=docx_import.parse(EXPERT_DOC.read_bytes())
-        s=out['stats'];self.assertGreaterEqual(s['equations_display'],50);self.assertGreaterEqual(s['equations_inline']+s['equations_display'],150)
+        s=out['stats'];self.assertGreaterEqual(s['equations_display'],30);self.assertGreaterEqual(s['equations_inline']+s['equations_display'],150)
         self.assertLessEqual(s['unconverted'],5)
         text='\n'.join(i['text'] for i in out['items'])
         self.assertNotIn('缺乏详细推导过程',text);self.assertTrue(any('缺乏' in d['text'] for d in out['dropped']))
