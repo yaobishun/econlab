@@ -516,7 +516,9 @@ def repair_derivation(jid,pid,review,issues):
 def overview(pid):
     b=evaluation.basis_get(pid)
     rubric=evaluation.rubric_get(b['document']['rubric']['id'],b['document']['rubric']['version'])
-    return {'basis':b,'rubric':rubric,'submissions':evaluation.submission_list(pid),'reviews':evaluation.review_list(pid),
+    # The result-oriented track (P4) has its own page; only process submissions and reviews are listed here.
+    subs=[x for x in evaluation.submission_list(pid) if x['meta'].get('track')!='result']
+    return {'basis':b,'rubric':rubric,'submissions':subs,'reviews':evaluation.review_list(pid,kind='process'),
             'evidence':current_evidence(pid),'code_map':current_code_map(pid),'gates':gates(pid),'required':required(),'signed_off':signed_off(pid)}
 
 
@@ -524,10 +526,19 @@ def review_detail(pid,rid):
     r=evaluation.review_get(rid)
     sub=evaluation.submission_get(r['submission_id'])
     if sub['paper_id']!=pid:raise ValueError('审稿记录不属于本论文')
-    g=gates(pid) if sub['kind']=='internal' else None
+    result=r.get('rubric_kind')=='result'
+    if result:
+        import result_agent
+        g=result_agent.review_gates(r) if sub['kind']=='internal' else None
+    else:g=gates(pid) if sub['kind']=='internal' else None
     r=evaluation.review_get(rid,gates=g);r['rubric']=evaluation.rubric_get(r['rubric_id'],r['rubric_version'])
-    current=sub['kind']=='internal' and sub['meta'].get('state_digest')==state_digest(pid)
-    return {'review':r,'submission':{k:sub[k] for k in ('id','kind','label','meta','created')},'current_state':current,
+    if result:current=sub['kind']=='internal' and result_agent.current_state(r,sub)
+    else:current=sub['kind']=='internal' and sub['meta'].get('state_digest')==state_digest(pid)
+    try:
+        import result_agent
+        other=result_agent.companion(pid,r)
+    except (ValueError,KeyError):other=None
+    return {'review':r,'submission':{k:sub[k] for k in ('id','kind','label','meta','created')},'current_state':current,'track':'result' if result else 'process','gates':g,'companion':other,
             'repairs':evaluation.repair_log_list(pid,rid),'items':{i['id']:{k:i[k] for k in ('kind','title','text','latex','section','host_verified')} for i in sub['items']},
             'calibration':evaluation.calibration(rid)}
 
@@ -564,7 +575,7 @@ def snapshot_current(pid,label='EconLab 复现成果（总控自动打包）'):
 
 def _latest_current_review(pid):
     digest=state_digest(pid)
-    for row in evaluation.review_list(pid):
+    for row in evaluation.review_list(pid,kind='process'):
         if row['submission_kind']!='internal':continue
         rv=evaluation.review_get(row['id'],gates=gates(pid))
         if rv['stale']:continue
@@ -616,6 +627,9 @@ def stage(jid,pid,checkpoint):
 def signoff(pid,rid,decision,reviewer,opinion):
     """Researcher's final decision on an internal review (the only kind that can open a model)."""
     detail=review_detail(pid,rid)
+    if detail['track']=='result':
+        import result_agent
+        return result_agent.signoff(pid,rid,decision,reviewer,opinion)
     if detail['submission']['kind']!='internal':raise ValueError('只有 EconLab 自身成果的审稿可以终审；外部报告只用于校准')
     if decision=='accept' and not detail['current_state']:raise ValueError('这份材料打包后推导链、运行或主机证据已有变化，请重新打包并审稿后再终审')
     evaluation.signoff(rid,decision,reviewer,opinion,gates=gates(pid))
@@ -647,7 +661,7 @@ def todo(pid):
     if not b['revision']:add('evaluation','evaluation','评价依据尚未拟定')
     elif not (b['confirmation'] and b['confirmation']['current']):add('evaluation','evaluation','评价依据待确认',1,f"第 {b['revision']} 版")
     if required():
-        for row in evaluation.review_list(pid):
+        for row in evaluation.review_list(pid,kind='process'):
             if row['submission_kind']!='internal':continue
             rv=evaluation.review_get(row['id'],gates=gates(pid))
             if rv['stale']:break
@@ -657,4 +671,8 @@ def todo(pid):
                 open_items=[v for v in rv['final_verdicts'] if v['tier']!='full' and not v.get('adjudicated')]
                 add('evaluation','evaluation','复现评分未达标，审稿意见待裁决或处理',len(open_items),f"{rv['final_score']['total']:.1f} 分")
             break
+    try:
+        import result_agent
+        out+=result_agent.todo_items(pid)
+    except ValueError:pass
     return out

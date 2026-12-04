@@ -10,7 +10,8 @@ import store
 
 NARRATIVE = ('text', 'equation', 'table', 'figure')
 KINDS = (*NARRATIVE, 'assumption', 'derivation_step', 'coverage', 'experiment', 'run',
-         'result_file', 'comparison', 'code', 'residual', 'trace', 'conclusion_check', 'code_map')
+         'result_file', 'comparison', 'code', 'residual', 'trace', 'conclusion_check', 'code_map',
+         'provenance', 'indicator_compare', 'robustness')
 _EVIDENCE_KINDS = ('residual', 'trace', 'conclusion', 'code_map')
 
 
@@ -78,6 +79,11 @@ def _decoded(row, *fields):
 def _paper(c, pid):
     if not c.execute('SELECT 1 FROM papers WHERE id=?', (pid,)).fetchone():
         raise ValueError(f'未知论文：{pid}')
+
+
+def _migrate_review_source(c):
+    if 'basis_source' not in {r['name'] for r in c.execute('PRAGMA table_info(evaluation_reviews)')}:
+        c.execute('ALTER TABLE evaluation_reviews ADD COLUMN basis_source TEXT')
 
 
 def init():
@@ -151,6 +157,10 @@ def init():
         c.execute('BEGIN IMMEDIATE')
         if 'severity' not in {r['name'] for r in c.execute('PRAGMA table_info(evaluation_adjudications)')}:
             c.execute('ALTER TABLE evaluation_adjudications ADD COLUMN severity TEXT')
+        # Empty tables can still receive positional P2 imports. Migrate populated
+        # databases here and new databases on their first review_record.
+        if c.execute('SELECT 1 FROM evaluation_reviews LIMIT 1').fetchone():
+            _migrate_review_source(c)
         for path in sorted(Path(__file__).with_name('rubrics').glob('*.json')):
             try:
                 doc = store.decode(path.read_text(encoding='utf-8'))
@@ -162,13 +172,21 @@ def init():
                       (doc['id'], doc['version'], store.encode(doc), 'EconLab', path.name, store.now()))
 
 
+def _rubric_policy(doc):
+    rubric_kind = _choice(doc.get('kind'), ('process', 'result'), 'rubric.kind')
+    conclusion_blocks = doc.get('conclusion_blocks', rubric_kind == 'process')
+    if type(conclusion_blocks) is not bool:
+        raise ValueError('rubric.conclusion_blocks 必须为布尔值')
+    return rubric_kind, conclusion_blocks
+
+
 def rubric_validate(doc):
     _object(doc, 'rubric')
     _text(doc.get('id'), 'rubric.id', True)
     if type(doc.get('version')) is not int or doc['version'] < 1:
         raise ValueError('rubric.version 必须是正整数')
-    for field in ('title', 'kind'):
-        _text(doc.get(field), 'rubric.' + field)
+    _text(doc.get('title'), 'rubric.title')
+    rubric_kind, _ = _rubric_policy(doc)
     if not 0 <= _number(doc.get('threshold'), 'threshold') <= 100:
         raise ValueError('threshold 应在 0 至 100 分之间')
     ids, total = set(), 0
@@ -186,8 +204,12 @@ def rubric_validate(doc):
             scopes = _list(cp.get('scopes'), cid + '.scopes')
             if not scopes:
                 raise ValueError(f'{cid}.scopes 不能为空')
-            for scope in scopes:
-                _choice(scope, ('common', 'question'), cid + '.scopes')
+            if rubric_kind == 'result':
+                if scopes not in (['question'], ['conclusion']):
+                    raise ValueError(f'{cid}.scopes 必须只含 question 或只含 conclusion')
+            else:
+                for scope in scopes:
+                    _choice(scope, ('common', 'question'), cid + '.scopes')
             for kind in _list(cp.get('full_requires'), cid + '.full_requires'):
                 _choice(kind, KINDS, cid + '.full_requires')
             subtotal += points
@@ -337,7 +359,10 @@ def _basis_rubric(c, doc):
     ids = set()
     for field in ('residual_cases', 'traces', 'conclusion_checks'):
         specs = doc.get(field, []) if field == 'conclusion_checks' else doc.get(field)
-        for spec in _list(specs, field):
+        specs = _list(specs, field)
+        if rubric['kind'] == 'result' and specs:
+            raise ValueError(f'结果导向评价依据的 {field} 必须为空')
+        for spec in specs:
             identifier = _unique_id(spec, ids, field)
             if field != 'traces' and not re.fullmatch(r'[A-Za-z0-9_.-]{1,64}', identifier):
                 raise ValueError(f'{field} 编号无效：{identifier}')
@@ -453,7 +478,8 @@ def submission_list(pid):
         return [_decoded(r, 'meta') for r in rows]
 
 
-_GATE_ZH = {'derivation': '推导闸门', 'residuals': '均衡残差核验'}
+_GATE_ZH = {'derivation': '推导闸门', 'residuals': '均衡残差核验', 'non_original': '非原文模型核验',
+            'alt_derivation': '替代模型推导核验', 'alt_residuals': '替代模型自身均衡残差', 'runs': '全部情景运行'}
 TIERS = {'full': 1, 'half': Fraction(1, 2), 'zero': 0, 'pending': 0}
 _SEVERITIES = ('blocking', 'major', 'minor', 'none')
 _CLAIM_AXES = ('direction', 'ranking', 'magnitude')
@@ -462,17 +488,26 @@ _QUESTION_STATES = ('complete', 'partial', 'not_started')
 
 
 def _scope_plan(rubric, basis):
-    """Yield scopes and their applicable dimensions and checkpoints in document order."""
+    """Group verdicts by scoring scope and dimension, retaining their conclusion if any."""
     single = basis['mode'] == 'single'
-    scopes = [('all' if single else 'common', None)]
+    scopes = []
+    if single or rubric['kind'] == 'process':
+        scopes.append(('all' if single else 'common', None))
     scopes.extend((q['id'], q) for q in basis['questions'])
     for scope, question in scopes:
         dimensions = []
-        role = 'common' if question is None else 'question'
+        roles = ('common',) if question is None else ('question', 'conclusion')
         for dim in rubric['dimensions']:
             if question is not None and (question['weight'] == 0 or dim['id'] not in question['dimensions']):
                 continue
-            checks = [c for c in dim['checkpoints'] if single or role in c['scopes']]
+            checks = []
+            for check in dim['checkpoints']:
+                if not single and not any(role in check['scopes'] for role in roles):
+                    continue
+                if question and question['conclusions'] and 'conclusion' in check['scopes']:
+                    checks.extend((check, f"{scope}:{claim['id']}", claim) for claim in question['conclusions'])
+                else:
+                    checks.append((check, scope, None))
             if checks:
                 dimensions.append((dim, checks))
         yield scope, question, dimensions
@@ -529,9 +564,9 @@ def _normalize(rubric, basis, items, verdicts, conclusions, scope_status):
     by_item = {i['id']: i for i in items}
     supplied = _review_index(verdicts, 'scope', 'checkpoint_id')
     normal = []
-    for scope, _, dimensions in _scope_plan(rubric, basis):
+    for _, _, dimensions in _scope_plan(rubric, basis):
         for _, checks in dimensions:
-            for check in checks:
+            for check, scope, _ in checks:
                 row = supplied.pop((scope, check['id']), None)
                 normal.append(_normal_verdict(scope, check, row, by_item))
     if supplied:
@@ -570,22 +605,37 @@ def _normalize(rubric, basis, items, verdicts, conclusions, scope_status):
     return normal, checked, statuses
 
 
-def _scope_points(scope, dimensions, by_verdict, pending, blocking, started):
+def _scope_points(dimensions, claims, by_verdict, pending, blocking, started):
     earned = possible = unresolved = Fraction(0)
     rows = []
+    claim_rows = {claim['id']: {'conclusion_id': claim['id'], 'weight': claim['weight'],
+                                'earned': 0, 'applicable': 0, 'pending_points': 0} for claim in claims}
+    has_pending = False
     for dim, checks in dimensions:
         dim_earned = dim_possible = dim_pending = Fraction(0)
-        for check in checks:
+        for check, scope, claim in checks:
             cid = check['id']
             points = Fraction(check['points'])
             verdict = by_verdict.pop((scope, cid), {'tier': 'pending'})
             tier = _choice(verdict.get('tier'), TIERS, f'{scope}/{cid} tier')
-            dim_possible += points
-            if started:
-                dim_earned += points * TIERS[tier]
-            if started and tier == 'pending':
-                dim_pending += points
-                pending.append({'scope': scope, 'checkpoint_id': cid, 'points': check['points']})
+            earned_points = points * TIERS[tier] if started else 0
+            is_pending = started and tier == 'pending'
+            share = 1
+            if claim is not None:
+                claim_row = claim_rows[claim['id']]
+                claim_row['applicable'] += points
+                claim_row['earned'] += earned_points
+                if is_pending:
+                    claim_row['pending_points'] += points
+                share = Fraction(str(claim['weight'])) / 100
+            weighted_points = points * share
+            dim_possible += weighted_points
+            dim_earned += earned_points * share
+            if is_pending:
+                has_pending = True
+                dim_pending += weighted_points
+                pending.append({'scope': scope, 'checkpoint_id': cid,
+                                'points': check['points'] if claim is None else float(weighted_points)})
             if verdict.get('severity') == 'blocking':
                 blocking.append({'scope': scope, 'checkpoint_id': cid, 'finding': verdict.get('finding', '')})
         earned += dim_earned
@@ -594,10 +644,14 @@ def _scope_points(scope, dimensions, by_verdict, pending, blocking, started):
         rows.append({'id': dim['id'], 'title': dim['title'], 'earned': float(dim_earned),
                      'applicable': float(dim_possible), 'pending_points': float(dim_pending)})
     factor = Fraction(100, possible) if possible else 0
-    return earned * factor, (earned + unresolved) * factor, bool(unresolved), rows
+    for claim_row in claim_rows.values():
+        for field in ('earned', 'applicable', 'pending_points'):
+            claim_row[field] = float(claim_row[field])
+    claim_scores = list(claim_rows.values()) or None
+    return earned * factor, (earned + unresolved) * factor, has_pending, rows, claim_scores
 
 
-def _conclusion_points(question, by_conclusion, blocking):
+def _conclusion_points(question, by_conclusion, blocking, conclusion_blocks):
     agreement = judged = Fraction(0)
     for claim in question['conclusions']:
         cid = claim['id']
@@ -610,7 +664,7 @@ def _conclusion_points(question, by_conclusion, blocking):
             judged += weight
         if direction == 'consistent' and (claim['target'] != 'direction_rank' or conclusion.get('ranking') == 'consistent'):
             agreement += weight
-        if direction == 'inconsistent':
+        if conclusion_blocks and direction == 'inconsistent':
             blocking.append({'scope': question['id'], 'conclusion_id': cid,
                              'finding': conclusion.get('note') or '结论方向不一致'})
     if question['weight'] and question['conclusions']:
@@ -624,6 +678,8 @@ def score(rubric, basis_doc, verdicts, conclusions, scope_status, gates):
     by_status = _review_index(scope_status, 'scope')
     by_conclusion = _review_index(conclusions, 'conclusion_id')
     single = basis_doc['mode'] == 'single'
+    kind, conclusion_blocks = _rubric_policy(rubric)
+    result = kind == 'result'
     threshold = rubric['threshold']
     reasons, scopes, pending, blocking = [], [], [], []
     total = upper = Fraction(0)
@@ -634,8 +690,9 @@ def score(rubric, basis_doc, verdicts, conclusions, scope_status, gates):
         if q is not None:
             declared = by_status.pop((scope,), {}).get('status', 'partial')
             _choice(declared, _QUESTION_STATES, f'{scope} status')
-        earned, bound, unresolved, rows = _scope_points(scope, dimensions, by_verdict, pending, blocking,
-                                                       started=declared != 'not_started')
+        claims = q['conclusions'] if result and q is not None else []
+        earned, bound, unresolved, rows, claim_scores = _scope_points(
+            dimensions, claims, by_verdict, pending, blocking, started=declared != 'not_started')
         weight = None
         summary = None
         if q is None:
@@ -645,7 +702,9 @@ def score(rubric, basis_doc, verdicts, conclusions, scope_status, gates):
         else:
             weight, title = q['weight'], q['title']
             exact_weight = Fraction(str(weight))
-            share = Fraction(7, 1000) * exact_weight
+            share = exact_weight / 100
+            if not result:
+                share *= Fraction(7, 10)
             status = 'pending_verification' if unresolved else declared
             if scope in background:
                 status = 'background'
@@ -656,15 +715,15 @@ def score(rubric, basis_doc, verdicts, conclusions, scope_status, gates):
             if q['core'] and weight > 0 and status != 'complete':
                 label = {'partial': '部分完成', 'not_started': '未开始', 'pending_verification': '待核实'}[status]
                 reasons.append(f'核心问题 {scope}（{title}）尚未完成，状态为{label}')
-            summary = _conclusion_points(q, by_conclusion, blocking)
+            summary = _conclusion_points(q, by_conclusion, blocking, conclusion_blocks)
         total += earned * share
         upper += bound * share
         scopes.append({'scope': scope, 'title': title, 'weight': weight, 'status': status,
                        'score': None if status == 'background' else float(earned),
-                       'dimensions': rows, 'conclusions': summary})
+                       'dimensions': rows, 'conclusions': summary, 'conclusion_scores': claim_scores})
     # Stored P2 reviews can retain verdicts for what are now background questions.
     for scope, cid in by_verdict:
-        if scope not in background:
+        if result or scope not in background:
             raise ValueError(f'不适用的评分项：{scope}/{cid}')
     if by_status:
         raise ValueError(f'未知问题范围：{next(iter(by_status))[0]}')
@@ -685,13 +744,45 @@ def score(rubric, basis_doc, verdicts, conclusions, scope_status, gates):
             raise ValueError(f'门槛检查 {name} 必须为布尔值或 null')
     coverage = None if single else {'completed_weight': float(completed_weight),
                                     'started_weight': float(started_weight), 'total_weight': 100}
-    return {'total': float(total), 'upper_bound': float(upper), 'threshold': threshold,
+    return {'kind': kind, 'total': float(total), 'upper_bound': float(upper), 'threshold': threshold,
             'passed': not reasons, 'mode': basis_doc['mode'], 'scopes': scopes, 'pending': pending,
             'blocking': blocking, 'gates': dict(gates), 'reasons': reasons,
             'coverage': coverage, 'result_total': None}
 
 
-def review_record(sid, basis_doc, basis_revision, verdicts, conclusions, scope_status, reviewer, raw=''):
+def _review_basis(c, pid, basis_doc, basis_revision, basis_source):
+    if basis_source is not None:
+        prefix, _, study_id = _text(basis_source, 'basis_source').partition(':')
+        if prefix != 'study' or not study_id.strip():
+            raise ValueError('basis_source 必须为空或 study:<研究编号>')
+        if basis_revision < 1:
+            raise ValueError('研究评价依据的版本必须为正整数')
+        import result_study
+        study = result_study.review_basis(study_id, basis_revision)
+        if study['paper_id'] != pid:
+            raise ValueError('研究与提交不属于同一篇论文')
+        if not study['confirmed'] or _digest(basis_doc) != _digest(study['basis']):
+            raise ValueError('研究评价依据与已确认的版本不符')
+        return basis_doc, study['digest'], True
+
+    forms = _basis_forms(basis_doc)
+    if basis_revision:
+        # Authenticate the original paper snapshot, even after a later edit.
+        query = '''SELECT 1 FROM evaluation_basis_history h
+            JOIN evaluation_confirmations a ON a.paper_id=h.paper_id AND a.digest=h.digest
+            WHERE h.paper_id=? AND h.revision=? AND h.digest=? LIMIT 1'''
+    else:
+        # An ad-hoc review can use the explicitly confirmed default basis.
+        query = '''SELECT 1 FROM evaluation_confirmations
+            WHERE paper_id=? AND revision=? AND digest=? LIMIT 1'''
+    confirmed = next((d for d in forms if c.execute(query, (pid, basis_revision, d)).fetchone()), None)
+    if basis_revision and not confirmed:
+        raise ValueError(f'{pid} 第 {basis_revision} 版评价依据与已确认的内容不符')
+    digest = confirmed or next(iter(forms))
+    return forms[digest], digest, bool(confirmed)
+
+
+def review_record(sid, basis_doc, basis_revision, verdicts, conclusions, scope_status, reviewer, raw='', basis_source=None):
     if type(basis_revision) is not int or basis_revision < 0:
         raise ValueError('basis_revision 必须是非负整数')
     _object(reviewer, 'reviewer')
@@ -702,32 +793,18 @@ def review_record(sid, basis_doc, basis_revision, verdicts, conclusions, scope_s
         sub = _submission(c, sid)
         pid = sub['paper_id']
         rubric = _basis_rubric(c, basis_doc)
-        forms = _basis_forms(basis_doc)
-        if basis_revision:
-            # A review may finish after a later edit. Authenticate its original snapshot,
-            # then compute staleness separately against the paper's current digest.
-            query = '''SELECT 1 FROM evaluation_basis_history h
-                JOIN evaluation_confirmations a ON a.paper_id=h.paper_id AND a.digest=h.digest
-                WHERE h.paper_id=? AND h.revision=? AND h.digest=? LIMIT 1'''
-        else:
-            # Zero usually denotes an ad-hoc review. The default basis can itself
-            # be explicitly confirmed before the paper's first saved revision.
-            query = '''SELECT 1 FROM evaluation_confirmations
-                WHERE paper_id=? AND revision=? AND digest=? LIMIT 1'''
-        confirmed = next((d for d in forms if c.execute(query, (pid, basis_revision, d)).fetchone()), None)
-        if basis_revision and not confirmed:
-            raise ValueError(f'{pid} 第 {basis_revision} 版评价依据与已确认的内容不符')
-        digest = confirmed or next(iter(forms))
-        basis_doc = forms[digest]
+        basis_doc, digest, confirmed = _review_basis(c, pid, basis_doc, basis_revision, basis_source)
         normal, claims, statuses = _normalize(rubric, basis_doc, sub['items'], verdicts, conclusions, scope_status)
+        _migrate_review_source(c)
         review_id = store.uid()
         c.execute('''INSERT INTO evaluation_reviews(
             id,paper_id,submission_id,submission_digest,submission_label,submission_kind,
             basis,basis_revision,basis_digest,basis_confirmed,rubric_id,rubric_version,
-            reviewer,verdicts,conclusions,scope_status,raw,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+            reviewer,verdicts,conclusions,scope_status,raw,created,basis_source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
             (review_id, pid, sid, sub['digest'], sub['label'], sub['kind'],
-             store.encode(basis_doc), basis_revision, digest, int(bool(confirmed)), rubric['id'], rubric['version'],
-             store.encode(author), store.encode(normal), store.encode(claims), store.encode(statuses), raw, store.now()))
+             store.encode(basis_doc), basis_revision, digest, int(confirmed), rubric['id'], rubric['version'],
+             store.encode(author), store.encode(normal), store.encode(claims), store.encode(statuses), raw, store.now(),
+             basis_source))
         return _review_get(c, review_id)
 
 
@@ -768,19 +845,29 @@ def _review_get(c, review_id, gates=None):
     row = c.execute('SELECT * FROM evaluation_reviews WHERE id=?', (review_id,)).fetchone()
     if not row:
         raise ValueError(f'未知评审记录：{review_id}')
+    return _read_review(c, row, gates)
+
+
+def _read_review(c, row, gates=None):
+    review_id = row['id']
     review = _decoded(row, 'basis', 'reviewer', 'verdicts', 'conclusions', 'scope_status')
+    source = review.setdefault('basis_source', None)
     review['basis'].setdefault('conclusion_checks', [])
     review['basis_confirmed'] = bool(row['basis_confirmed'])
     submission_exists = c.execute('SELECT 1 FROM evaluation_submissions WHERE id=? AND digest=?',
                                   (row['submission_id'], row['submission_digest'])).fetchone()
     stale = not submission_exists
-    if row['basis_confirmed']:
+    if submission_exists and source is not None:
+        import result_study
+        stale = result_study.current_digest(source.removeprefix('study:')) != row['basis_digest']
+    elif submission_exists and row['basis_confirmed']:
         current = c.execute('''SELECT digest FROM evaluation_basis_history WHERE paper_id=?
                                ORDER BY revision DESC LIMIT 1''', (row['paper_id'],)).fetchone()
         current_digest = current[0] if current else _digest(_default_basis())
-        stale = stale or current_digest != row['basis_digest']
+        stale = current_digest != row['basis_digest']
     review['stale'] = stale
     rubric = _rubric(c, row['rubric_id'], row['rubric_version'])
+    review['rubric_kind'] = rubric['kind']
     for field in _RULINGS:
         review['final_' + field] = _final_rows(c, review_id, field, review[field])
     review['score'] = score(rubric, review['basis'], review['verdicts'], review['conclusions'], review['scope_status'], gates)
@@ -803,18 +890,32 @@ def review_get(review_id, gates=None):
 
 
 def _review_summary(review):
-    summary = {k: review[k] for k in ('id', 'submission_label', 'submission_kind', 'created')}
+    summary = {k: review[k] for k in ('id', 'submission_label', 'submission_kind', 'rubric_kind', 'basis_source', 'created')}
     signed = review['signoff']
     return {**summary, 'total': review['score']['total'], 'final_total': review['final_score']['total'],
             'passed': review['final_score']['passed'],
             'signoff': {k: signed[k] for k in ('decision', 'current')} if signed else None}
 
 
-def review_list(pid):
+def _review_candidates(c, pid, kind, basis_source, accepted=False):
+    query = '''SELECT r.* FROM evaluation_reviews r JOIN evaluation_rubrics u
+               ON u.id=r.rubric_id AND u.version=r.rubric_version WHERE r.paper_id=?'''
+    args = [pid]
+    if accepted or kind is not None:
+        query += " AND json_extract(u.document,'$.kind')=?"
+        args.append(kind)
+    if accepted:
+        query += """ AND r.submission_kind='internal' AND (SELECT decision FROM evaluation_signoffs
+                     WHERE review_id=r.id ORDER BY rowid DESC LIMIT 1)='accept'"""
+    for row in c.execute(query + ' ORDER BY r.created DESC,r.rowid DESC', args):
+        if basis_source is None or ('basis_source' in row.keys() and row['basis_source'] == basis_source):
+            yield row
+
+
+def review_list(pid, kind=None, basis_source=None):
     with store.db() as c:
         c.execute('BEGIN')
-        rows = c.execute('SELECT id FROM evaluation_reviews WHERE paper_id=? ORDER BY created DESC,rowid DESC', (pid,))
-        return [_review_summary(_review_get(c, row['id'])) for row in rows]
+        return [_review_summary(_read_review(c, row)) for row in _review_candidates(c, pid, kind, basis_source)]
 
 
 def _save_ruling(review_id, field, key, values, reviewer, opinion):
@@ -879,21 +980,18 @@ def signoff_get(review_id, gates=None):
     return review_get(review_id, gates)['signoff']
 
 
-def accepted_review(pid, gates=None):
+def accepted_review(pid, gates=None, kind='process', basis_source=None):
     with store.db() as c:
         c.execute('BEGIN')
-        rows = c.execute('''SELECT r.id FROM evaluation_reviews r WHERE paper_id=? AND submission_kind='internal'
-            AND (SELECT decision FROM evaluation_signoffs WHERE review_id=r.id ORDER BY rowid DESC LIMIT 1)='accept'
-            ORDER BY r.created DESC,r.rowid DESC''', (pid,))
-        for row in rows:
-            review = _review_get(c, row['id'], gates)
+        for row in _review_candidates(c, pid, kind, basis_source, accepted=True):
+            review = _read_review(c, row, gates)
             if review['signoff']['current']:
                 return _review_summary(review)
         return None
 
 
 def repair_log_save(pid, review_id, kind, summary, targets, outcome):
-    _choice(kind, ('derivation', 'execution', 'report', 'other'), 'repair.kind')
+    _choice(kind, ('derivation', 'execution', 'report', 'other', 'model', 'solver', 'mapping'), 'repair.kind')
     _text(summary, 'repair.summary')
     _text(outcome, 'repair.outcome')
     for target in _list(targets, 'repair.targets'):
@@ -1043,7 +1141,24 @@ def _md_cell(value):
     return value or '—'
 
 
-def render_markdown(review_id, gates=None):
+def _companion_line(result_rubric, companion):
+    track = '过程导向评分：' if result_rubric else '结果导向评分：'
+    if companion is None:
+        return track + ('尚无有效评审' if result_rubric else '未开展')
+    label = companion.get('label') or companion.get('submission_label') or companion['id']
+    signoff = companion.get('signoff')
+    state = '尚未终审'
+    if signoff:
+        if not signoff['current']:
+            state = '终审已失效'
+        elif signoff['decision'] == 'accept':
+            state = '已终审'
+    outcome = '达标' if companion['passed'] else '未达标'
+    return (f"{track}{_md_cell(label)}，审稿 {_md_cell(companion['total'])} 分，"
+            f"最终 {_md_cell(companion['final_total'])} 分，{outcome}，{state}")
+
+
+def render_markdown(review_id, gates=None, companion=None):
     """Chinese evaluation report from one consistent read of the review and its history."""
     with store.db() as c:
         c.execute('BEGIN')
@@ -1053,7 +1168,8 @@ def render_markdown(review_id, gates=None):
         references = _calibration(c, review)
         repairs = _repair_log_list(c, review['paper_id'], review_id)
 
-    lines = ['# 复现评价报告', '']
+    result_rubric = rubric['kind'] == 'result'
+    lines = ['# 结果导向复现评价报告' if result_rubric else '# 复现评价报告', '']
 
     def row(*values):
         lines.append('| ' + ' | '.join(_md_cell(v) for v in values) + ' |')
@@ -1091,7 +1207,7 @@ def render_markdown(review_id, gates=None):
         lines.extend(['', f"研究者终审：{decision}{validity}，{_md_cell(ruling(signoff))}"])
     else:
         lines.extend(['', '尚未终审'])
-    lines.extend(['', '结果导向评分：未开展（P4）'])
+    lines.extend(['', _companion_line(result_rubric, companion)])
 
     section('各范围与维度')
     dims = {d['id']:d['title'] for d in rubric['dimensions']}
@@ -1099,7 +1215,9 @@ def render_markdown(review_id, gates=None):
               for s in final['scopes']}
     questions = final['mode'] == 'questions'
     if questions:
-        lines.extend(['共用部分占总分的 30%，各问题按权重合计占 70%。未开始的问题按 0 分计入。', ''])
+        weighting = ('结果总分为各问题结果分按权重的加权平均（无公共部分）；结论证据维度先逐条结论评价，再按结论权重汇总。未开展的问题按 0 分计入。'
+                     if result_rubric else '共用部分占总分的 30%，各问题按权重合计占 70%。未开始的问题按 0 分计入。')
+        lines.extend([weighting, ''])
         coverage = final['coverage']
         lines.extend([f"已完成问题权重 {_md_cell(coverage['completed_weight'])}%，已开展 {_md_cell(coverage['started_weight'])}%", ''])
     header('范围', *(['问题权重'] if questions else []), '状态', '最终范围分',
@@ -1112,6 +1230,25 @@ def render_markdown(review_id, gates=None):
         row(scopes[scope['scope']], *weight, _STATUS_ZH[scope['status']], scope['score'],
             *([agreement] if questions else []), *(values.get(d, '—') for d in dims))
 
+    statements = {c['id']:c['statement'] for q in review['basis']['questions'] for c in q['conclusions']}
+    subscopes = {}
+    if result_rubric:
+        section('逐条结论得分')
+        header('问题', '结论', '权重', '得分/适用分')
+        if not any(s['conclusion_scores'] for s in final['scopes']):
+            row('无', '—', '—', '—')
+        for scope in final['scopes']:
+            qid = scope['scope']
+            for entry in scope['conclusion_scores'] or []:
+                cid = entry['conclusion_id']
+                row(scopes[qid], f'{cid} {statements[cid]}', f"{entry['weight']:g}%",
+                    f"{entry['earned']:g}/{entry['applicable']:g}")
+        for qid, _, dimensions in _scope_plan(rubric, review['basis']):
+            for _, checks in dimensions:
+                for check, scope, claim in checks:
+                    if claim is not None:
+                        subscopes[scope, check['id']] = (qid, f"{qid} · 结论 {claim['id']}")
+
     section('检查点评价')
     header('范围', '检查点', '最终得分/分值', '审稿', '最终', '判断依据', '证据', '修订建议', '主机调整', '研究者裁决')
     checkpoints = {cp['id']:cp for d in rubric['dimensions'] for cp in d['checkpoints']}
@@ -1119,16 +1256,22 @@ def render_markdown(review_id, gates=None):
     scope_states = {s['scope']:s['status'] for s in final['scopes']}
     for v in review['final_verdicts']:
         scope, cid = v['scope'], v['checkpoint_id']
-        if scope_states[scope] == 'background':
+        parent = scope
+        if (scope, cid) in subscopes:
+            parent, scope_label = subscopes[scope, cid]
+        else:
+            scope_label = scopes[scope]
+        if scope_states[parent] == 'background':
             continue
         cp = checkpoints[cid]
-        points = 0 if scope_states[scope] == 'not_started' else float(cp['points'] * TIERS[v['tier']])
-        row(scopes[scope], f"{cid} {cp['title']}", f"{points:g}/{cp['points']:g}", _TIER_ZH[initial_tiers[scope,cid]],
+        points = 0 if scope_states[parent] == 'not_started' else float(cp['points'] * TIERS[v['tier']])
+        row(scope_label, f"{cid} {cp['title']}", f"{points:g}/{cp['points']:g}", _TIER_ZH[initial_tiers[scope,cid]],
             _TIER_ZH[v['tier']], v['finding'], v['evidence'], v['repair'], v['adjustments'], ruling(v['adjudicated']))
 
     section('结论对照')
+    if result_rubric and not rubric.get('conclusion_blocks', False):
+        lines.extend(['跨模型方向不一致不自动否决，由审稿与研究员据证据判断', ''])
     header('结论', '方向', '排序', '数值', '证据', '审稿说明', '研究者裁决')
-    statements = {c['id']:c['statement'] for q in review['basis']['questions'] for c in q['conclusions']}
     for conclusion in review['final_conclusions']:
         cid = conclusion['conclusion_id']
         row(f'{cid} {statements[cid]}', *(_MATCH_ZH[conclusion[k]] for k in ('direction','ranking','magnitude')),
@@ -1141,7 +1284,8 @@ def render_markdown(review_id, gates=None):
     lines.append(_md_cell(pending) if pending else '无。')
     section('返修记录')
     if repairs:
-        repair_kinds = {'derivation':'推导', 'execution':'执行', 'report':'报告', 'other':'其他'}
+        repair_kinds = {'derivation':'推导', 'execution':'执行', 'report':'报告', 'other':'其他',
+                        'model':'模型', 'solver':'求解器', 'mapping':'映射'}
         header('日期', '类型', '返修内容', '对象', '结果')
         for entry in repairs:
             row(entry['created'], repair_kinds[entry['kind']], entry['summary'], entry['targets'], entry['outcome'])

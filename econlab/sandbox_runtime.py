@@ -19,6 +19,9 @@ class Command:
         # Explicitly unset sensitive inherited values; command/exec env is a merge.
         overrides={key:None for key in os.environ if any(t in key.upper() for t in ('API_KEY','TOKEN','SECRET','PASSWORD'))}
         overrides.update(env)
+        # The sandbox has no network; an inherited proxy setting makes the Windows sandbox setup helper fail.
+        for key in list(os.environ)+list(env):
+            if key.upper() in ('HTTP_PROXY','HTTPS_PROXY','ALL_PROXY','NO_PROXY'):overrides.pop(key,None)
         cache=self.root/'.runtime-cache';cache.mkdir(exist_ok=True)
         overrides.update({key:str(cache) for key in ('TEMP','TMP','TMPDIR','MPLCONFIGDIR','XDG_CACHE_HOME','PYTHONPYCACHEPREFIX')})
         return self.client.rpc('command/exec',{'command':[str(x) for x in command],'processId':self.id,'cwd':str(self.root),

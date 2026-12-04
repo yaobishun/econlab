@@ -599,12 +599,12 @@ def history(pid):
             WHERE paper_id=? ORDER BY revision''',(pid,))]
 
 
-def patch(pid, changes, expected_revision, actor, reason):
-    _require_shape(changes,PATCH)
-    current=get(pid)
-    _check_revision(pid,current['revision'] if current else 0,expected_revision)
-    if current is None:raise ValueError(f'{pid} paper_id missing_derivation')
-    doc=current['document']
+def apply_patch(doc, changes):
+    """Return a revised copy; omitted operations make no changes."""
+    if not isinstance(changes,dict):_require_shape(changes,PATCH)
+    defaults={field:[] for field in PATCH['properties'] if field!='reason'}
+    _require_shape({'reason':'',**defaults,**changes},PATCH)
+    doc=copy.deepcopy(doc)
     for name,key in (('steps','id'),('symbols','name'),('assumptions','id'),('paper_equations','label')):
         items=doc[name]
         targets=set()
@@ -621,8 +621,17 @@ def patch(pid, changes, expected_revision, actor, reason):
                 if operation=='remove':
                     for i in reversed(matches):del items[i]
                 elif len(matches)>1:raise ValueError(f'{target} {field} ambiguous_patch_target')
-                elif matches:items[matches[0]]=item
-                else:items.append(item)
+                elif matches:items[matches[0]]=copy.deepcopy(item)
+                else:items.append(copy.deepcopy(item))
+    return doc
+
+
+def patch(pid, changes, expected_revision, actor, reason):
+    _require_shape(changes,PATCH)
+    current=get(pid)
+    _check_revision(pid,current['revision'] if current else 0,expected_revision)
+    if current is None:raise ValueError(f'{pid} paper_id missing_derivation')
+    doc=apply_patch(current['document'],changes)
     return save(pid,doc,expected_revision,actor,reason or changes['reason'])
 
 

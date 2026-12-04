@@ -114,10 +114,11 @@ function reportDerivation(r){
 function reportEvaluation(r){
  const e=r.evaluation;if(!e)return '';
  const res=e.residual.filter(x=>x.payload),ck=e.conclusion.filter(x=>x.payload),tr=e.trace.filter(x=>x.payload),lr=e.latest_review;
- if(!res.length&&!ck.length&&!tr.length&&!lr)return '';
+ if(!res.length&&!ck.length&&!tr.length&&!lr&&!e.result)return '';
  return `<h3>均衡条件核验与复现评分</h3>
  ${res.length?`<table class="deriv-table"><tr><th>均衡残差（推导链方程代入实际均衡解）</th><th>结果</th><th>最大相对误差</th></tr>${res.map(x=>{const m=Math.max(...(x.payload.results||[]).map(y=>y.max_rel??0),0);return `<tr><td>${esc(x.label)}${x.stale?' <span class="badge">需重新计算</span>':''}</td><td>${esc({pass:'全部成立',partial:'部分可代入，均成立',fail:'有方程不成立',error:'计算出错'}[x.payload.status]||x.payload.status)}</td><td>${m?m.toExponential(1):'—'}</td></tr>`}).join('')}</table>`:''}
  ${ck.length?`<table class="deriv-table"><tr><th>结论核验（按真实输出计算）</th><th>结论</th><th>结果</th></tr>${ck.map(x=>`<tr><td>${esc(x.label)}</td><td><code>${esc(x.payload.conclusion_id)}</code></td><td>${esc({consistent:'方向成立',inconsistent:'方向不成立',error:'计算出错'}[x.payload.status]||x.payload.status)}</td></tr>`).join('')}</table>`:''}
  ${tr.length?`<p class="muted">单点追踪：${tr.map(x=>esc(x.label)+'（'+esc(x.payload.point?.label||'—')+'）').join('；')}，数值见“复现评分”页。</p>`:''}
- <p>${lr?`最近一次独立审稿（EconLab 成果）：<b>${Number(lr.final_total).toFixed(1)}</b> 分，${lr.passed?'达标':'未达标'}；`:'尚未对 EconLab 成果做独立审稿；'}研究员终审：${e.signed_off?'已通过':'未完成'}${e.required?'（开放方法的必要条件）':''}。<a href="#paper/${esc(r.paper.id)}" data-open-tab="evaluation">查看复现评分 ↗</a></p>`;
+ <p>${lr?`最近一次独立审稿（EconLab 成果）：<b>${Number(lr.final_total).toFixed(1)}</b> 分，${lr.passed?'达标':'未达标'}；`:'尚未对 EconLab 成果做独立审稿；'}研究员终审：${e.signed_off?'已通过':'未完成'}${e.required?'（开放方法的必要条件）':''}。<a href="#paper/${esc(r.paper.id)}" data-open-tab="evaluation">查看复现评分 ↗</a></p>
+ <p>结果导向评分：${e.result?`${esc(e.result.label||'')} <b>${Number(e.result.final_total).toFixed(1)}</b> 分，${e.result.passed?'达标':'未达标'}，${e.result.signoff&&e.result.signoff.decision==='accept'&&e.result.signoff.current?'已终审':'未终审'}`:'未开展'}。<a href="#paper/${esc(r.paper.id)}" data-open-tab="results">查看结果导向复现 ↗</a></p>`;
 }

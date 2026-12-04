@@ -51,7 +51,7 @@ def login():
     if result.get('authUrl'):webbrowser.open(result['authUrl'])
     return result
 # Process-oriented replication switches (docs/evaluation-p2.md): all on by default.
-GATE_SETTINGS=('derivation_gate','derivation_prereview','evaluation_gate')
+GATE_SETTINGS=('derivation_gate','derivation_prereview','evaluation_gate','result_allow_new_model')
 @app.post('/api/settings')
 def settings(body:dict):
     mode=body.get('reproduction_mode')
@@ -352,14 +352,73 @@ def researcher_todo(pid:str):
 def evaluation_report(pid:str,rid:str):
     import evaluation,evaluation_agent
     detail=evaluation_agent.review_detail(pid,rid)
-    gates=evaluation_agent.gates(pid) if detail['submission']['kind']=='internal' else None
-    return Response(evaluation.render_markdown(rid,gates=gates),media_type='text/markdown; charset=utf-8',headers={'Content-Disposition':'attachment; filename="EconLab-evaluation-'+rid+'.md"'})
+    return Response(evaluation.render_markdown(rid,gates=detail['gates'],companion=detail['companion']),media_type='text/markdown; charset=utf-8',headers={'Content-Disposition':'attachment; filename="EconLab-evaluation-'+rid+'.md"'})
 
 @app.post('/api/papers/{pid}/evaluation/reviews/{rid}/repair')
 def evaluation_repair(pid:str,rid:str):
     import evaluation_agent
-    evaluation_agent.review_detail(pid,rid)
+    if evaluation_agent.review_detail(pid,rid)['track']=='result':raise ValueError('结果导向审稿请在“结果导向复现”页返修')
     return engine.submit('derivation',pid,evaluation_agent.repair_from_review,{'review_id':rid})
+
+## Result-oriented replication (P4): another model for the same questions. docs/result-p4.md
+def _study(pid,sid):
+    import result_agent
+    return result_agent._study(pid,sid)
+
+@app.get('/api/papers/{pid}/results')
+def results_overview(pid:str):
+    import result_agent
+    catalog.get('paper',pid)
+    return result_agent.overview(pid)
+
+@app.post('/api/papers/{pid}/results')
+def results_create(pid:str,body:dict):
+    import result_study
+    catalog.get('paper',pid);body=_evaluation_options(body,{'title'})
+    title=str(body.get('title') or '').strip()[:120]
+    if not title:raise ValueError('请填写研究名称')
+    return result_study.create(pid,title,'研究员')
+
+@app.get('/api/papers/{pid}/results/{sid}')
+def results_detail(pid:str,sid:str):
+    import result_agent
+    return result_agent.detail(pid,sid)
+
+@app.delete('/api/papers/{pid}/results/{sid}')
+def results_delete(pid:str,sid:str):
+    import result_study
+    _study(pid,sid);result_study.delete(sid);return {'ok':True}
+
+@app.post('/api/papers/{pid}/results/{sid}/document')
+def results_save(pid:str,sid:str,body:dict):
+    import result_study
+    _study(pid,sid);body=_evaluation_options(body,{'document','revision','reason'})
+    return result_study.save(sid,body.get('document'),body.get('revision'),'研究员',body.get('reason') or '研究员修改结果导向研究方案')
+
+@app.post('/api/papers/{pid}/results/{sid}/confirm')
+def results_confirm(pid:str,sid:str,body:dict):
+    import result_study
+    _study(pid,sid);body=_evaluation_options(body,{'revision','reviewer','opinion'})
+    if not str(body.get('reviewer') or '').strip():raise ValueError('请填写确认人')
+    return result_study.confirm(sid,body.get('revision'),body.get('reviewer','').strip(),body.get('opinion',''))
+
+@app.post('/api/papers/{pid}/results/{sid}/run')
+def results_run(pid:str,sid:str,body:dict|None=None):
+    import result_agent
+    _study(pid,sid);body=_evaluation_options(body,{'instructions','method_id','origin','repropose'})
+    return engine.submit('result_study',pid,result_agent.run_job,sid,body)
+
+@app.post('/api/papers/{pid}/results/{sid}/evidence')
+def results_evidence(pid:str,sid:str):
+    import result_agent
+    _study(pid,sid)
+    return engine.submit('result_study',pid,result_agent.evidence_job,sid)
+
+@app.post('/api/papers/{pid}/results/{sid}/reviews/{rid}/repair')
+def results_repair(pid:str,sid:str,rid:str):
+    import result_agent
+    _study(pid,sid)
+    return engine.submit('result_study',pid,result_agent.repair_job,sid,rid)
 
 @app.get('/api/papers/{pid}/experiments/history')
 def experiment_history(pid:str):

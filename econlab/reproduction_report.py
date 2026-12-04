@@ -84,9 +84,14 @@ def evaluation_section(pid):
     import evaluation,evaluation_agent
     ev=evaluation_agent.current_evidence(pid)
     pick=lambda rows:[{'label':e['label'],'payload':e['evidence']['payload'] if e['evidence'] else None,'stale':e['stale']} for e in rows]
-    reviews=[r for r in evaluation.review_list(pid) if r['submission_kind']=='internal']
+    reviews=[r for r in evaluation.review_list(pid,kind='process') if r['submission_kind']=='internal']
+    try:
+        import result_agent
+        card=result_agent.scorecard(pid);result=card['result']
+        result={k:result[k] for k in ('label','total','final_total','passed','signoff')} if result else None
+    except (ValueError,KeyError):result=None
     return {'residual':pick(ev['residual']),'trace':pick(ev['trace']),'conclusion':pick(ev['conclusion']),
-            'latest_review':reviews[0] if reviews else None,'signed_off':evaluation_agent.signed_off(pid),'required':evaluation_agent.required()}
+            'latest_review':reviews[0] if reviews else None,'signed_off':evaluation_agent.signed_off(pid),'required':evaluation_agent.required(),'result':result}
 
 
 def _shape(value,schema,path='report'):

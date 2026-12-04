@@ -76,6 +76,8 @@ def init():
     derivation.init()
     import evaluation
     evaluation.init()
+    import result_study
+    result_study.init()
 
 
 def clean(value):return re.sub(r'\s+',' ',value or '').strip()
@@ -120,6 +122,11 @@ def get(kind,identifier):
             if kind=='method':
                 value['tools']=[_decode(r) for r in c.execute('SELECT * FROM tools WHERE method_id=?',(identifier,))]
                 value['spec']['evidence']=[ref for row in c.execute('SELECT evidence FROM method_sources WHERE method_id=?',(identifier,)) for ref in store.decode(row[0],[])]
+                # Applicability and boundaries confirmed by result-oriented replications that used this model (P4).
+                try:
+                    import result_study
+                    value['result_knowledge']=result_study.knowledge_list(method_id=identifier)
+                except Exception:value['result_knowledge']=[]
                 value['reproduction_plans']=[]
                 for row in c.execute('SELECT w.paper_id,w.status,w.stage,w.state FROM material_workflows w JOIN method_sources s ON s.paper_id=w.paper_id WHERE s.method_id=?',(identifier,)):
                     data=store.decode(row['state'],{})
