@@ -877,6 +877,19 @@ def _evidence_kind(kind):
         raise ValueError(f'无效的研究证据类型：{kind}')
 
 
+def _plain(value):
+    """NumPy scalars/arrays → plain JSON values (newer NumPy returns np.int64 where older returned int)."""
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, (builtins.list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, np.ndarray):
+        return _plain(value.tolist())
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
 def _insert_evidence(c, sid, kind, label, content, inputs_digest):
     eid = store.uid()
     c.execute('''INSERT INTO result_evidence(id,study_id,kind,label,payload,inputs_digest,created)
@@ -889,7 +902,7 @@ def evidence_save(sid, kind, label, payload, inputs_digest):
     _text(label, '证据标签')
     _text(inputs_digest, '输入摘要')
     try:
-        content = store.encode(payload)
+        content = store.encode(_plain(payload))
     except (TypeError, ValueError, RecursionError) as exc:
         raise ValueError(f'证据内容必须是有效的 JSON：{exc}') from exc
     with store.db() as c:
@@ -1216,7 +1229,7 @@ def compute_evidence(sid, progress=None):
     with store.db() as c:
         c.execute('BEGIN IMMEDIATE')
         _study(c, sid)
-        return [_insert_evidence(c, sid, kind, label, store.encode(payload), digest)
+        return [_insert_evidence(c, sid, kind, label, store.encode(_plain(payload)), digest)
                 for kind, label, payload, digest in records]
 
 

@@ -142,6 +142,11 @@ class ResultFlow(Base):
         self.assertNotIn('outputs',fixed);self.assertIn('U',fixed['output_names'])
         self.assertTrue(rs.gates(self.sid)['runs'])
 
+    def test_evidence_accepts_numpy_scalars(self):
+        import numpy as np
+        rs.evidence_save(self.sid,'code_map','m',{'n':np.int64(3),'x':np.float64(1.5),'a':np.arange(2),'b':np.bool_(True)},'d')
+        row=rs.evidence_list(self.sid,'code_map')[0]['payload'];self.assertEqual(row,{'n':3,'x':1.5,'a':[0,1],'b':True})
+
     def test_sandbox_drops_proxy_overrides(self):
         import sandbox_runtime
         seen={}
