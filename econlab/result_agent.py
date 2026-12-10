@@ -81,15 +81,6 @@ def _author_targets(pid):
         'access_rule':'自主建模。可使用研究问题、结论和获准数据；目标论文全文、模型方程、作者代码及过程复现记忆由审核侧保管。'
     }
 
-def _original(pid):
-    """The original model in equations only (no code): needed to state what the alternative changes."""
-    import derivation_agent
-    record=derivation.get(pid)
-    chain=derivation_agent._compact(record['document']) if record else None
-    methods=[{'name':m['name'],'problem':str(m['spec'].get('problem',''))[:400],'assumptions':str(m['spec'].get('assumptions',''))[:800],'equations':str(m['spec'].get('equations',''))[:1500]} for m in catalog.get('paper',pid)['methods']]
-    return {'methods':methods,'chain':chain}
-
-
 def _data(pid,extra_paper=''):
     import equilibrium_check
     inputs,original=[],[]
@@ -667,7 +658,7 @@ def stage(jid,pid,sid,options=None):
     if not rec:rec=build_derivation(jid,pid,sid)
     elif not rec['gate']['passed']:rec=repair_derivation(jid,pid,sid,[])
     if not rec['gate']['passed']:
-        return {'status':'awaiting_review','stage':'替代模型推导链未通过机器核验（已自动修正 '+str(DERIVATION_ROUNDS)+' 轮），请在“结果导向复现”页查看阻断项'}
+        return {'status':'awaiting_review','stage':'替代模型推导链未通过机器核验（已自动修正 '+str(DERIVATION_ROUNDS)+' 轮），请在“结果复现”页查看阻断项'}
     if not view['solver']:write_solver(jid,pid,sid)
     elif rs.missing_runs(sid) or _missing_outputs(sid,doc):
         # Re-run the existing solver first (an earlier failure may have been the environment); rewrite only on real errors.
@@ -687,7 +678,7 @@ def stage(jid,pid,sid,options=None):
     if not a or not a['current']:write_analysis(jid,pid,sid)
     view=rs.get(sid)
     if not (view['confirmation'] and view['confirmation']['current']):
-        return {'status':'awaiting_review','stage':'替代模型已运行、宿主证据已计算。请研究员在“结果导向复现”页核对方案（替代模型、问题卡、冲击与指标映射、残差设置）后确认，再继续审稿'}
+        return {'status':'awaiting_review','stage':'替代模型已运行、宿主证据已计算。请研究员在“结果复现”页核对方案（替代模型、问题卡、冲击与指标映射、残差设置）后确认，再继续审稿'}
     key='result_repairs:'+sid;rounds=store.get_setting(key,None) or {}
     if rounds.get('study')!=view['digest']:rounds={'study':view['digest'],'count':0}
     while True:

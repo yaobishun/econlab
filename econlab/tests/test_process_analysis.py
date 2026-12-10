@@ -18,7 +18,8 @@ def model(document):
 def readable(document):
     return {'models':[model(document)],'notes':'test','calculations':[
         {'step_id':s['id'],'starting_point':'按本步目标、约束和前置条件计算。',
-         'lines':[{'latex':s['result_latex'],'reason':'解释此关系使用的条件和计算操作。'}],
+         # One worked line; repeating only the final formula is rejected by process_analysis.result_only.
+         'lines':[{'latex':r'\text{代入前置条件}\Rightarrow '+s['result_latex'],'reason':'解释此关系使用的条件和计算操作。'}],
          'conditions':['所有除数非零'],'economic_explanation':s['explanation'] or s['title'],
          'symbols':[],'gaps':[]} for s in document['steps']]}
 

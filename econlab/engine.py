@@ -66,7 +66,7 @@ def ask(jid,pid,prompt,schema=None,images=None,kind='analysis',task=None,session
     with GUARD:lock=SESSION_LOCKS.setdefault(key,threading.RLock())
     if not lock.acquire(blocking=False):
         catalog.job_update(jid,stage='等待同一研究会话的上一项请求完成')
-        lock.acquire()
+        while not lock.acquire(timeout=2):gate(jid,pid)          # stays cancellable while waiting
     try:return _ask(jid,pid,prompt,schema,images,kind,task,key)
     finally:lock.release()
 

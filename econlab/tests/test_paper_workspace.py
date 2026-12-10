@@ -77,6 +77,19 @@ class PaperWorkspace(Base):
         self.assertIn(data['id'], ids)
         self.assertEqual(result_agent._session('study')[0], 'result_author_v2')
 
+    def test_live_output_failure_never_aborts_the_agent_turn(self):
+        workspace.save_live_output('deleted-job','text')                    # foreign key fails, silently
+
+    def test_waiting_for_a_busy_session_can_be_cancelled(self):
+        import threading
+        lock=threading.RLock();held=threading.Event();release=threading.Event()
+        def hold():
+            with lock:held.set();release.wait(20)
+        thread=threading.Thread(target=hold);thread.start();held.wait(5);self.addCleanup(release.set)
+        job=catalog.job('derivation',self.pid);catalog.job_update(job['id'],status='cancelled')
+        with patch.dict(engine.SESSION_LOCKS,{('busy',self.pid):lock}),self.assertRaisesRegex(ValueError,'cancelled'):
+            engine.ask(job['id'],self.pid,'x',session=('busy',self.pid))
+
     def test_live_output_contains_only_saved_reply(self):
         job = catalog.job('analysis', self.pid)
         catalog.job_update(job['id'], status='running')
@@ -130,6 +143,9 @@ class PaperWorkspace(Base):
         with self.assertRaisesRegex(ValueError,'conflict'):
             research_projects.save(project['id'],document,1)
         self.assertTrue(research_projects.candidates()[0]['models'])
+        row=research_projects.listing()[0]
+        self.assertEqual(row['baseline'],{'paper':project['baseline']['paper']})      # no derivation/code in lists
+        self.assertEqual(row['document']['name'],research_projects.get(project['id'])['document']['name'])
 
     def test_attachment_api_saves_without_starting_agent(self):
         from fastapi.testclient import TestClient

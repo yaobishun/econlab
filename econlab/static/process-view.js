@@ -68,9 +68,11 @@ renderDerivation=async function(paper,box){
  <p>先读懂每个模型在研究什么，再按原文公式逐行跟算。模型说明、假设、计算过程和经济解释全部展开。</p>
  ${rec?`<p class="muted">推导第 ${rec.revision} 版${companion?' · 模型分析第 '+companion.revision+' 版':''} · ${doc.steps.length} 个推导步骤 · ${calc.size} 个计算讲解草稿</p>`:'<p>尚未建立原文推导记录。</p>'}
  ${companion&&!companion.current?'<p class="notice">原文推导已变化；以下模型目录供参考，计算与审核需要按新版本更新。</p>':''}
- <div class="actions"><button id="process-analysis-run" ${doc?'':'disabled'}>识别模型、补全计算并审核</button><button class="secondary" id="derivation-run">${rec?'继续推导与返修':'建立原文推导'}</button><button class="secondary" id="derivation-scope">设定推导范围</button>${rec?`<a class="button secondary" href="/api/papers/${esc(paper.id)}/derivation/export.md">导出完整推导</a>`:''}</div><div id="derivation-job"></div>
+ <div class="actions"><button id="process-analysis-run" ${doc?'':'disabled'}>识别模型、补全计算并审核</button><button class="secondary" id="derivation-run">${rec?'继续推导与返修':'建立原文推导'}</button><button class="secondary" id="derivation-scope">设定推导范围</button><button class="secondary" id="lemma-library">引理库</button>${rec?`<a class="button secondary" href="/api/papers/${esc(paper.id)}/derivation/export.md">导出完整推导</a>`:''}</div><div id="derivation-job"></div>
  ${gate.blocking.length?`<p class="muted">已有记录仍有计算缺口或待核对的公式；具体要求列在对应条目旁。计算完整性和数学正确性分别核对。</p>`:''}
+ ${(ver.issues||[]).length?globalDerivationIssues(ver.issues,response.missing_dependencies||[]):''}
  </section>
+ ${lemmaNotice(response.lemmas||[])}
  ${doc?`<div class="process-layout"><aside class="process-toc" aria-label="模型与公式目录"><h3>模型目录</h3>${processAnchor('process-overview','过程概览')}${models.map(m=>`<details class="toc-model" data-toc-model="${esc(m.id)}" ${tocState[m.id]?'open':''}><summary>${esc(m.title)}</summary><div class="toc-model-content">${processAnchor('model-'+m.id,'模型概览','toc-model-title')}${processAnchor('model-'+m.id+'-description','模型说明')}${m.assumption_ids.length||m.symbol_names.length?processAnchor('model-'+m.id+'-assumptions','假设与符号'):''}${m.step_ids.map(sid=>{const s=lookup[sid];return processAnchor('step-'+sid,(s.paper_equation?'式 '+processEquationLabel(s.paper_equation)+' · ':'')+s.title,'toc-equation')}).join('')}${m.experiments.length?processAnchor('model-'+m.id+'-experiments','政策实验'):''}</div></details>`).join('')}${processAnchor('process-review','审核Agent1意见')}</aside>
  <div class="process-reading">${models.map(m=>{
   const assumptions=doc.assumptions.filter(a=>m.assumption_ids.includes(a.id));
@@ -89,11 +91,15 @@ renderDerivation=async function(paper,box){
  const start=async endpoint=>{try{const job=await api('/papers/'+paper.id+endpoint,{method:'POST',body:{}});watchJob(job.id,'#derivation-job',()=>refreshPaper())}catch(e){notify(e.message)}};
  box.querySelector('#derivation-run').onclick=()=>start('/derivation/run');
  box.querySelector('#process-analysis-run').onclick=()=>start('/process-analysis/run');
+ box.querySelector('#lemma-library').onclick=()=>lemmaLibrary(response.lemmas||[],paper);
+ if(box.querySelector('#derivation-fix-global'))box.querySelector('#derivation-fix-global').onclick=()=>start('/derivation/repair-global');
  box.querySelector('#derivation-scope').onclick=()=>{modal(`<h2>设定推导范围</h2><p>填写目标章节，每行一个。后续模型依赖的基础章节可一并列入，并在说明中写清采用的组件。</p><textarea id="scope-sections">${esc((response.summary?.scope?.sections||doc?.scope.sections||[]).join('\n'))}</textarea><label>说明</label><textarea id="scope-notes">${esc(response.summary?.scope?.notes||'')}</textarea><button id="save-scope">保存范围</button>`);$('#save-scope').onclick=async()=>{try{await api('/papers/'+paper.id+'/derivation/scope',{method:'POST',body:{sections:$('#scope-sections').value.split('\n').map(x=>x.trim()).filter(Boolean),notes:$('#scope-notes').value}});$('#modal').close();await renderPaperTab()}catch(e){notify(e.message)}}};
  box.querySelectorAll('[data-process-anchor]').forEach(a=>a.onclick=e=>{e.preventDefault();document.getElementById(a.dataset.processAnchor)?.scrollIntoView({behavior:'smooth',block:'start'})});
  box.querySelectorAll('[data-review-step]').forEach(button=>button.onclick=()=>{
-  const id=button.dataset.reviewStep,name=lookup[id]?.title||doc.assumptions.find(a=>a.id===id)?.statement||'模型设定';
-  modal(`<h2>记录人工核对意见</h2><p>${esc(name)}</p><label>审核人</label><input id="step-reviewer"><label>结论</label><select id="step-decision"><option value="accept">通过</option><option value="reject">退回</option></select><label>具体核对内容及依据</label><textarea id="step-opinion"></textarea><p class="muted">人工意见与逐项过程审核分别记录，补齐计算的要求仍需满足。</p><button id="save-step-review">保存意见</button>`);
+  const id=button.dataset.reviewStep,asm=doc.assumptions.find(a=>a.id===id),name=lookup[id]?.title||asm?.statement||'模型设定';
+  // An accepted assumption becomes a premise of later machine checks: show exactly what is being accepted.
+  const formulas=(asm?.formulas||[]).length?`<p class="notice">认可后，以下公式将作为后续机器核验的前提：${asm.formulas.map(f=>`<code>${esc(f.lhs)} = ${esc(f.rhs)}</code>`).join('；')}</p>`:lookup[id]?.uncheckable_reason?`<p class="muted">无法机器核验的原因：${richText(lookup[id].uncheckable_reason)}</p>`:'';
+  modal(`<h2>记录人工核对意见</h2><p>${esc(name)}</p>${formulas}<label>审核人</label><input id="step-reviewer"><label>结论</label><select id="step-decision"><option value="accept">通过</option><option value="reject">退回</option></select><label>具体核对内容及依据</label><textarea id="step-opinion"></textarea><p class="muted">人工意见与逐项过程审核分别记录，补齐计算的要求仍需满足。</p><button id="save-step-review">保存意见</button>`);
   $('#save-step-review').onclick=async()=>{try{await api('/papers/'+paper.id+'/derivation/steps/'+encodeURIComponent(id)+'/review',{method:'POST',body:{revision:rec.revision,reviewer:$('#step-reviewer').value.trim(),decision:$('#step-decision').value,opinion:$('#step-opinion').value.trim()}});$('#modal').close();await refreshPaper()}catch(e){notify(e.message)}};
  });
  const nav=box.querySelector('.process-toc');

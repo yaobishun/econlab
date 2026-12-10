@@ -88,7 +88,7 @@ def login():
     if result.get('authUrl'):webbrowser.open(result['authUrl'])
     return result
 # Process-oriented replication switches (docs/evaluation-p2.md): all on by default.
-GATE_SETTINGS=('derivation_gate','derivation_prereview','evaluation_gate','result_allow_new_model')
+GATE_SETTINGS=('derivation_gate','derivation_prereview','process_framework','evaluation_gate','result_allow_new_model')
 @app.post('/api/settings')
 def settings(body:dict):
     mode=body.get('reproduction_mode')
@@ -441,7 +441,7 @@ def evaluation_report(pid:str,rid:str):
 @app.post('/api/papers/{pid}/evaluation/reviews/{rid}/repair')
 def evaluation_repair(pid:str,rid:str):
     import evaluation_agent
-    if evaluation_agent.review_detail(pid,rid)['track']=='result':raise ValueError('结果导向审稿请在“结果导向复现”页返修')
+    if evaluation_agent.review_detail(pid,rid)['track']=='result':raise ValueError('结果导向审稿请在“结果复现”页返修')
     return engine.submit('derivation',pid,evaluation_agent.repair_from_review,{'review_id':rid})
 
 ## Result-oriented replication (P4): another model for the same questions. docs/result-p4.md

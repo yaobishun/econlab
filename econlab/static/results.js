@@ -20,6 +20,7 @@ async function renderResults(p,box){
  let r;try{r=await api('/papers/'+p.id+'/results')}catch(e){box.innerHTML=`<p class="notice">${esc(e.message)}</p>`;return}
  box.innerHTML=`<section class="panel"><div class="row between"><h2>结果导向复现</h2><span class="muted">${esc(r.rubric.title)} · 门槛 ${r.rubric.threshold} 分</span></div>
  <p class="muted">根据研究问题、目标结论和获准数据，自主提出假说并建立模型：可比 20 · 模型与求解有效 30 · 结论证据 30 · 机制与边界 20。宿主实际运行替代模型，把它自己的均衡方程代入它的解，按真实输出检验每条结论，并用同一组判据在原文模型数据上计算作对照；独立审稿 Agent 逐检查点评分，研究员终审。目标论文的全文推导和作者代码由审核侧保管。</p>
+ ${r.library.length<10?'<p class="notice">按原计划，方法库积累约 10–20 篇已通过过程复现的论文后正式开展结果导向复现；目前尚未达到，本页结果属于试点。</p>':''}
  <p>问题卡来自评价依据${r.basis.revision?`第 ${r.basis.revision} 版 ${r.basis.confirmed?'<span class="badge good">已确认</span>':'<span class="badge bad">尚未确认</span>'}`:'（尚未拟定，Agent 将自行拆分研究问题，需研究员确认）'}</p>
  <div class="actions"><button id="res-new">新建结果导向研究</button></div><div id="res-job"></div></section>
  ${scorecardHtml(r.scorecard)}

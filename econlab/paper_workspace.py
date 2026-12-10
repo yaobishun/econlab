@@ -1,8 +1,8 @@
 """Paper profiles and isolated entry points for the four paper workspaces."""
 from __future__ import annotations
 
-import json
 import re
+import sqlite3
 import catalog
 import store
 
@@ -132,18 +132,24 @@ def process_job(job_id, paper_id, options=None):
 
 def activity(paper_id):
     catalog.get('paper', paper_id)
-    jobs = catalog.jobs(paper_id)
+    # Polled every few seconds: job progress can embed whole review results, so send status fields only.
+    jobs = [{k: job[k] for k in ('id', 'kind', 'status', 'stage', 'error', 'created', 'updated')} for job in catalog.jobs(paper_id)[:20]]
     with store.db() as connection:
-        rows = connection.execute('''SELECT m.role,m.kind,m.text,m.created FROM messages m
+        rows = connection.execute('''SELECT m.role,m.kind,substr(m.text,1,20000) AS text,m.created FROM messages m
             JOIN sessions s ON s.id=m.session_id
             WHERE (s.scope_id=? OR s.scope_id LIKE ? OR s.scope_id IN (SELECT id FROM result_studies WHERE paper_id=?))
-            AND m.role='assistant' ORDER BY m.rowid DESC LIMIT 12''', (paper_id, paper_id+':%', paper_id)).fetchall()
+            AND m.role='assistant' ORDER BY m.rowid DESC LIMIT 4''', (paper_id, paper_id+':%', paper_id)).fetchall()
         live = connection.execute('''SELECT o.text,o.updated,j.stage FROM task_output o JOIN jobs j ON j.id=o.job_id
             WHERE j.paper_id=? AND j.status='running' ORDER BY o.updated DESC LIMIT 1''', (paper_id,)).fetchone()
     return {'jobs': jobs, 'messages': [dict(row) for row in reversed(rows)], 'live_reply': dict(live) if live else None}
 
 
 def save_live_output(job_id, text):
-    """Only normal assistant replies are exposed, never private reasoning events."""
-    with store.db() as connection:
-        connection.execute('INSERT OR REPLACE INTO task_output VALUES(?,?,?)', (job_id, text[-60000:], store.now()))
+    """Only normal assistant replies are exposed, never private reasoning events.
+
+    This is a progress display: a locked database or a job deleted meanwhile must not abort the paid agent turn."""
+    try:
+        with store.db() as connection:
+            connection.execute('INSERT OR REPLACE INTO task_output VALUES(?,?,?)', (job_id, text[-60000:], store.now()))
+    except sqlite3.Error:
+        pass

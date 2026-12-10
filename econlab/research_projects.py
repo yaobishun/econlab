@@ -112,8 +112,10 @@ def get(identifier):
 
 def listing():
     with store.db() as connection:
-        ids=[r[0] for r in connection.execute('SELECT id FROM research_projects ORDER BY updated DESC')]
-    return [get(identifier) for identifier in ids]
+        rows=connection.execute('SELECT id,document,revision,created,updated,json_extract(baseline,\'$.paper\') AS paper FROM research_projects ORDER BY updated DESC').fetchall()
+    # Baselines hold whole derivations and code; a list only needs the source paper.
+    return [{**{k:r[k] for k in ('id','revision','created','updated')},'document':store.decode(r['document'],{}),
+             'baseline':{'paper':store.decode(r['paper'],{})},'status':'draft','execution_status':'not_started'} for r in rows]
 
 
 def save(identifier,values,revision):

@@ -386,8 +386,8 @@ def stage(jid,pid,checkpoint,restart=False):
         return None
     review,other=_blocking_summary(gate)
     if not other:
-        return checkpoint('awaiting_review','推导链机器核验已完成，'+str(len(review))+' 个无法机器核验的步骤等待人工审核（“理论推导链”页）',next_action='review',derivation_revision=gate['revision'])
-    return checkpoint('blocked','推导链仍有 '+str(len(other))+' 处未通过机器核验，已保留反例与返修记录（“理论推导链”页）',next_action='resolve',derivation_revision=gate['revision'],gaps=[(i['step_id']+'：' if i.get('step_id') else '')+i['message'] for i in other[:20]])
+        return checkpoint('awaiting_review','推导链机器核验已完成，'+str(len(review))+' 个无法机器核验的步骤等待人工审核（“过程复现”页）',next_action='review',derivation_revision=gate['revision'])
+    return checkpoint('blocked','推导链仍有 '+str(len(other))+' 处未通过机器核验，已保留反例与返修记录（“过程复现”页）',next_action='resolve',derivation_revision=gate['revision'],gaps=[(i['step_id']+'：' if i.get('step_id') else '')+i['message'] for i in other[:20]])
 
 
 def summary(pid):

@@ -3,6 +3,7 @@
 // Reuse the existing scientific editors, reviewers and run views inside four paper workspaces.
 const originalPaperTab = renderPaperTab;
 const originalRoute = route;
+const originalLibraryPage = libraryPage;
 const categoryNames = {trade:'贸易文献', spatial:'量化空间文献'};
 const workspaceTabs = {card:'文献知识卡', process:'过程复现', results:'结果复现', evaluation:'复现评分'};
 let activityTimer;
@@ -43,8 +44,8 @@ window.addEventListener('hashchange', route);
 
 libraryPage = async function (name, epoch) {
  if (name !== 'papers') {
-  $('#app').innerHTML = `<p class="notice">模型与代码按论文和实验保存。请从文献库打开对应论文。</p><a class="button" href="#papers">打开文献库</a>`;
-  return;
+  // Methods and tools stay browsable: result-oriented sign-off writes applicability notes to the method pages.
+  return originalLibraryPage(name, epoch);
  }
  const papers = await api('/papers');
  const profiles = await Promise.all(papers.map(p => api('/papers/'+p.id+'/profile')));
@@ -114,14 +115,16 @@ paperPage = async function (id, epoch) {
   `<div class="row between"><div id="paper-category-labels">${profile.categories.map(c=>badge(categoryNames[c])).join('')||badge('待分类')}</div>
   <button class="secondary" id="edit-profile">修改文献信息与分类</button></div>
   <section id="activity-summary" class="panel activity-summary" aria-live="polite">正在读取任务进度…</section>
+  <div id="todo-panel"></div>
   <div class="tabs workspace-tabs" role="tablist">${Object.entries(workspaceTabs).map(([key,name])=>`<button role="tab" aria-selected="${tab===key}" class="${tab===key?'active':''}" data-tab="${key}">${name}</button>`).join('')}</div>
   <div id="paper-content"></div><details class="supporting-records"><summary>资料与记录</summary>
    <div class="actions"><button class="secondary" data-support="assets">原文与附件</button><button class="secondary" data-support="chat">论文追问与已保存对话</button>
-   <button class="secondary" data-support="report">导出复现报告</button><button class="secondary" data-support="review">人工修订记录</button></div>
+   <button class="secondary" data-support="links">关联方法与工具</button><button class="secondary" data-support="report">导出复现报告</button><button class="secondary" data-support="review">人工修订记录</button></div>
    <div id="support-content"></div></details>`;
  document.querySelectorAll('.workspace-tabs button').forEach(b=>b.onclick=()=>gotoPaperTab(b.dataset.tab));
  document.querySelectorAll('[data-support]').forEach(b=>b.onclick=()=>openSupportingTab(b.dataset.support));
  $('#edit-profile').onclick = editPaperProfile;
+ renderTodo(current);
  await renderPaperTab();
  await refreshActivity(id,epoch);
 };
@@ -144,6 +147,7 @@ refreshPaper = async function () {
  const [paper,profile] = await Promise.all([api('/records/paper/'+id),api('/papers/'+id+'/profile')]);
  if (epoch !== routeEpoch || current?.id !== id) return;
  current = {...paper,workspaceProfile:profile};
+ renderTodo(current);
  await renderPaperTab();
 };
 
@@ -348,7 +352,7 @@ async function renderResearchProjects(id) {
  $('#project-category').onchange=draw;$('#project-search').oninput=draw;draw();
 }
 
-document.querySelector('header nav').innerHTML='<a href="#papers">文献库</a><a href="#projects">研究项目</a><a href="#help">使用说明</a>';
+document.querySelector('header nav').innerHTML='<a href="#papers">文献库</a><a href="#projects">研究项目</a><a href="#methods">方法库</a><a href="#tools">工具库</a><a href="#solve">问题求解</a><a href="#help">使用说明</a>';
 document.querySelector('footer').innerHTML='ECONLAB <span>论文资料与运行记录保存在本机</span>';
 document.title='EconLab · 经济学复现工作台';
 route();

@@ -413,7 +413,9 @@ def review_two_stages(jid,pid,rubric,basis,submission,need):
         instruction=('只检查假设、理论推导、参数数据和代码实现过程。不要评价实际结果是否支持原文结论；conclusions与scope_status返回空列表。'
                      if process else '根据真实运行、残差和对照证据审核结果有效性、结论支持程度和解释。不要重评过程审核的检查点。')
         prompt=(label+'。'+rules+'\n本角色职责：'+instruction+
-                ('\n返修意见只指出复现者自身的问题和目标口径，不向复现者披露目标论文的模型假设、方程和作者代码。' if result_track else '')+
+                ('\n返修意见只指出复现者自身的问题和目标口径，不向复现者披露目标论文的模型假设、方程和作者代码。'
+                 '复现者按规定看不到目标论文的模型，其变更说明中“原文”一栏写“目标模型未提供”属正常，不因此扣分：评 O3 时由你对照原文判断两个模型是否有实质结构差异，'
+                 '并核对复现者是否把自己的设定与理由逐项写清；与原文模型实质相同时给 zero，并在 finding 中只说“与目标模型结构相同”。' if result_track else '')+
                 '\n本次只评价以下检查点：'+store.encode(selected)+
                 '\n评价模式与共用范围：'+store.encode({'mode':basis.get('mode'),'common':basis.get('common',{})})+
                 ('\n本次没有预设的待检验结论，conclusions与scope_status返回空列表。' if basis.get('mode')=='single' else '')+
@@ -546,7 +548,7 @@ def repair_from_review(jid,pid,options):
     issues=derivation_issues(review)
     if not issues:raise ValueError('审稿意见中没有指向推导步骤或假设的返修要求')
     gate=repair_derivation(jid,pid,review,issues)
-    return {'status':'repaired','stage':'已按审稿意见返修推导链；闸门'+('通过' if gate['passed'] else '未通过，见“理论推导链”页'),'derivation_revision':gate['revision']}
+    return {'status':'repaired','stage':'已按审稿意见返修推导链；闸门'+('通过' if gate['passed'] else '未通过，见“过程复现”页'),'derivation_revision':gate['revision']}
 
 
 def derivation_issues(review):
