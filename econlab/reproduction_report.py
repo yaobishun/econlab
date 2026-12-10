@@ -58,8 +58,9 @@ def basis(pid):
 
 def _derivation_digest(pid):
     import derivation
+    import process_analysis
     record=derivation.get(pid)
-    return record['gate'].get('digest') if record else None
+    return {'derivation':record['digest'],'process':process_analysis.state_digest(pid,record)} if record else None
 
 
 def derivation_section(pid):
@@ -74,7 +75,9 @@ def derivation_section(pid):
         steps=sorted((s for s in doc['steps'] if s['section']==sec),key=lambda s:[(0,int(x),'') if x.isdigit() else (1,0,x) for x in __import__('re').split(r'(\d+)',s['id'])])
         sections.append({'section':sec,'steps':[{**{k:s.get(k) for k in keep},'status':(ver.get(s['id']) or {}).get('effective_status')} for s in steps]})
     reviews=record.get('assumption_reviews') or {}
+    import process_analysis
     return {'revision':record['revision'],'passed':gate['passed'],'counts':gate.get('counts',{}),'blocking':len(gate.get('blocking',[])),
+            'analysis':process_analysis.get(pid,record),
             'assumptions':[{**{k:a[k] for k in ('id','category','statement','origin','latex')},'review':((reviews.get(a['id']) or {}).get('review') or {}).get('decision')} for a in doc['assumptions']],
             'paper_equations':[{k:e[k] for k in ('label','section','latex','in_scope')} for e in doc['paper_equations']],'sections':sections}
 

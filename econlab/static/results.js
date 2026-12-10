@@ -1,6 +1,6 @@
 'use strict';
 /* Result-oriented replication (P4): another reasonable model for the paper's research questions. docs/result-p4.md */
-const originZh={library:'方法库（其他论文的模型）',new:'自建替代模型'};
+const originZh={library:'其他论文的基础模型',new:'自建替代模型'};
 const aspectZh={preferences:'偏好',technology:'技术',market:'市场结构',mobility:'要素流动',geography:'地理',trade:'贸易',other:'其他'};
 const compZh={same:'同义',proxy:'代理',unavailable:'无法提供'};
 const checkStateZh={pass:'通过',fail:'不通过',warn:'提醒',na:'不适用'};
@@ -18,18 +18,15 @@ function scorecardHtml(card){
 async function renderResults(p,box){
  box.innerHTML='<p class="muted">读取结果导向复现…</p>';
  let r;try{r=await api('/papers/'+p.id+'/results')}catch(e){box.innerHTML=`<p class="notice">${esc(e.message)}</p>`;return}
- const passedLib=r.library.filter(m=>(m.process||[]).some(x=>x.signed_off)).length;
  box.innerHTML=`<section class="panel"><div class="row between"><h2>结果导向复现</h2><span class="muted">${esc(r.rubric.title)} · 门槛 ${r.rubric.threshold} 分</span></div>
- <p class="muted">围绕原文的研究问题和核心结论，换一个非原文的合理模型重新研究：可比 20 · 模型与求解有效 30 · 结论证据 30 · 机制与边界 20。宿主实际运行替代模型，把它自己的均衡方程代入它的解，按真实输出检验每条结论，并用同一组判据在原文模型数据上计算作对照；独立审稿 Agent 逐检查点评分，研究员终审。结果导向不影响原文方法的开放。</p>
- <p>方法库中可作替代的其他论文模型 <b>${r.library.length}</b> 个（已通过过程复现终审 ${passedLib} 个）· 自建替代模型 ${r.allow_new?'<span class="badge good">允许</span>':'<span class="badge">已关闭</span>'}</p>
- ${r.library.length<10?'<p class="notice">原定在方法库积累约 10–20 篇已通过过程复现的论文后正式开展结果导向复现。目前不满足这一条件，本页结果属于试点，替代模型多为 Agent 自建。</p>':''}
+ <p class="muted">根据研究问题、目标结论和获准数据，自主提出假说并建立模型：可比 20 · 模型与求解有效 30 · 结论证据 30 · 机制与边界 20。宿主实际运行替代模型，把它自己的均衡方程代入它的解，按真实输出检验每条结论，并用同一组判据在原文模型数据上计算作对照；独立审稿 Agent 逐检查点评分，研究员终审。目标论文的全文推导和作者代码由审核侧保管。</p>
  <p>问题卡来自评价依据${r.basis.revision?`第 ${r.basis.revision} 版 ${r.basis.confirmed?'<span class="badge good">已确认</span>':'<span class="badge bad">尚未确认</span>'}`:'（尚未拟定，Agent 将自行拆分研究问题，需研究员确认）'}</p>
  <div class="actions"><button id="res-new">新建结果导向研究</button></div><div id="res-job"></div></section>
  ${scorecardHtml(r.scorecard)}
  <section class="panel"><h3>研究（${r.studies.length}）</h3>${r.studies.length?`<table class="deriv-table"><tr><th>研究</th><th>替代模型</th><th>方案</th><th>推导链</th><th></th></tr>${r.studies.map(s=>`<tr><td>${esc(s.title)}</td><td>${s.model?esc(s.model.name)+'<br><span class="muted">'+esc(originZh[s.model.origin]||s.model.origin)+'</span>':'—'}</td><td>${s.revision?'第 '+s.revision+' 版 '+(s.confirmed?'<span class="badge good">已确认</span>':'<span class="badge">待确认</span>'):'尚未拟定'}</td><td>${s.gate==null?'—':s.gate?'<span class="badge good">核验通过</span>':'<span class="badge bad">未通过</span>'}</td><td><button class="secondary" data-open-study="${esc(s.id)}">查看</button></td></tr>`).join('')}</table>`:'<p class="muted">尚无研究。新建后，Agent 拟定替代模型方案、写推导链和求解器并实际运行；研究员核对方案后再独立审稿。</p>'}</section>
  <div id="res-study"></div>`;
  $('#res-new').onclick=()=>{
-  modal(`<h2>新建结果导向研究</h2><label>名称</label><input id="rn-title" placeholder="如：Armington 模型重做贸易自由化问题"><label>替代模型来源</label><select id="rn-origin"><option value="">由 Agent 选择（优先方法库）</option>${r.library.length?'<option value="library">方法库中的其他论文模型</option>':''}${r.allow_new?'<option value="new">自建替代模型</option>':''}</select>${r.library.length?`<label>指定方法（可选）</label><select id="rn-method"><option value="">—</option>${r.library.map(m=>`<option value="${esc(m.method_id)}">${esc(m.name)}（${esc(m.source_papers.map(x=>x.title).join('、'))}）</option>`).join('')}</select>`:''}<label>给 Agent 的说明（可选）</label><textarea id="rn-ins" placeholder="如：用不含劳动力流动的模型，检验结论是否依赖迁移"></textarea><div class="actions"><button id="rn-go">新建并开始</button></div>`);
+  modal(`<h2>新建结果导向研究</h2><label>名称</label><input id="rn-title" placeholder="如：Armington 模型重做贸易自由化问题"><label>替代模型来源</label><select id="rn-origin"><option value="">由 Agent 选择基础模型</option>${r.library.length?'<option value="library">其他论文的基础模型</option>':''}${r.allow_new?'<option value="new">自建替代模型</option>':''}</select>${r.library.length?`<label>指定基础模型（可选）</label><select id="rn-method"><option value="">—</option>${r.library.map(m=>`<option value="${esc(m.method_id)}">${esc(m.name)}（${esc(m.source_papers.map(x=>x.title).join('、'))}）</option>`).join('')}</select>`:''}<label>给 Agent 的说明（可选）</label><textarea id="rn-ins" placeholder="如：用不含劳动力流动的模型，检验结论是否依赖迁移"></textarea><div class="actions"><button id="rn-go">新建并开始</button></div>`);
   $('#rn-go').onclick=async()=>{const title=$('#rn-title').value.trim();if(!title){notify('请填写名称');return}
    try{const st=await api('/papers/'+p.id+'/results',{method:'POST',body:{title}});const body={instructions:$('#rn-ins').value.trim(),origin:$('#rn-origin').value,method_id:$('#rn-method')?$('#rn-method').value:''};
     const j=await api('/papers/'+p.id+'/results/'+st.id+'/run',{method:'POST',body});$('#modal').close();watchJob(j.id,'#res-job',()=>renderResults(p,box));renderStudy(p,st.id)}catch(e){notify(e.message)}}};

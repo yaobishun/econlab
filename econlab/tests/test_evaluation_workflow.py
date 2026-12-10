@@ -60,7 +60,9 @@ class EvaluationFlow(unittest.TestCase):
         def ask(jid,pid,prompt,schema=None,images=None,kind='analysis',task=None,session=None):
             self.calls.append({'kind':kind,'prompt':prompt,'session':session})
             if not queue:raise AssertionError('unexpected agent call: '+kind)
-            answer=queue.pop(0);return answer(prompt) if callable(answer) else answer
+            # Both roles receive the same synthetic full answer; production filters each role's checkpoints.
+            answer=queue[0] if kind=='audit_process' else queue.pop(0)
+            return answer(prompt) if callable(answer) else answer
         return patch('engine.ask',side_effect=ask)
 
     def job(self,kind):return catalog.job(kind,self.pid)['id']
@@ -90,7 +92,7 @@ class EvaluationFlow(unittest.TestCase):
         with self.agent([review_answer(rubric,basis,['res:base','step:s17'])]):
             out=evaluation_agent.run_review(jid,self.pid,{'submission_id':sub['id']})
         call=self.calls[-1]
-        self.assertEqual(call['session'],('review',jid))                 # independent conversation
+        self.assertEqual(call['session'][0],'audit_outcome')                 # independent conversation
         self.assertNotIn('secret reference',call['prompt']);self.assertNotIn('Economist A',call['prompt'])
         self.assertIn('res:base',call['prompt'])
         detail=evaluation_agent.review_detail(self.pid,out['review_id'])

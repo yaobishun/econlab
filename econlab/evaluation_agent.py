@@ -232,7 +232,8 @@ def _clip(text,limit=TEXT_LIMIT):
 
 
 def _item(id,kind,title='',text='',latex='',section='',verified=False,ref=None):
-    return {'id':id,'kind':kind,'title':_clip(title,200),'text':_clip(text,KIND_LIMIT.get(kind,TEXT_LIMIT)),'latex':_clip(latex,1200),'section':str(section or ''),'host_verified':bool(verified),'ref':ref or {}}
+    complete=kind=='derivation_step' or id.startswith('model:')
+    return {'id':id,'kind':kind,'title':_clip(title,200),'text':str(text or '') if complete else _clip(text,KIND_LIMIT.get(kind,TEXT_LIMIT)),'latex':str(latex or '') if complete else _clip(latex,1200),'section':str(section or ''),'host_verified':bool(verified),'ref':ref or {}}
 
 
 def _residual_text(p):
@@ -249,6 +250,14 @@ def internal_items(pid):
     items=[];record=derivation.get(pid)
     if record:
         doc=record['document'];report=record['verification'];gate=derivation.gate(pid)
+        import process_analysis
+        companion=process_analysis.get(pid,record)
+        calculations={c['step_id']:c for c in companion['document']['calculations']} if companion and companion['current'] else {}
+        process_review=(companion or {}).get('review') or {}
+        process_ok={i['target'][5:] for i in process_review.get('items',[]) if process_review.get('current') and i['target'].startswith('step:') and i['verdict']=='ok'}
+        if companion:
+            for model in companion['document']['models']:
+                items.append(_item('model:'+model['id'],'text',model['title'],store.encode(model),verified=False))
         covered=report.get('equations',{})
         items.append(_item('chain:coverage','coverage','推导链覆盖与闸门',
             f"版本 {record['revision']}；闸门{'通过' if gate['passed'] else '未通过'}；状态计数 {gate['counts']}；"
@@ -261,11 +270,13 @@ def internal_items(pid):
         for s in doc['steps']:
             entry=report['steps'].get(s['id'],{});status=entry.get('effective_status',entry.get('status',''))
             body=f"类型 {s['type']}；状态 {status}；原文式 {s['paper_equation'] or '—'}；前置 {', '.join(s['premises'])}\n操作：{s['operation']}\n{s['explanation']}"
+            body+='\n全部中间式：'+store.encode(s['intermediate_latex'])
+            if s['id'] in calculations:body+='\n逐行计算及解释：'+store.encode(calculations[s['id']])
             d=s['detail']
             if s['type']=='optimization':body+='\n目标：'+d['objective_latex']+'\n拉格朗日：'+d['lagrangian_latex']+'\n一阶条件：'+'；'.join(d['focs_latex'])+'\n消去乘子：'+'；'.join(d['multiplier_elimination_latex'])
             if s['type']=='equilibrium':body+=f"\n未知量 {d['unknowns']}；方程 {d['equations']}；计价 {d['numeraire']}"
             if s['type']=='algorithm':body+=f"\n为何数值求解：{d['why_numeric']}；阻尼 {d['damping']}；停止 {d['stopping_rule']}"
-            items.append(_item('step:'+s['id'],'derivation_step',s['title'],body,s['result_latex'],s['section'],status in ('verified','declared','reviewed')))
+            items.append(_item('step:'+s['id'],'derivation_step',s['title'],body,s['result_latex'],s['section'],status in ('verified','declared','reviewed') and (not process_analysis.enabled() or s['id'] in process_ok)))
     state=experiments.summary(pid)
     for e in state['experiments']:
         if not e['required']:continue
@@ -347,6 +358,7 @@ REVIEWER_RULES='''你是独立的经济学审稿人，没有参与这份复现�
    只有“已核对/已对应/已求解/误差很小”之类的声明，而没有具体数值、代码位置或结果文件 → pending（待核实，计 0 分，等补交证据后再评），不是 half；evidence 引用该声明所在条目。
    同一个缺陷只在最直接相关的检查点扣分，不在其他检查点重复扣分（如没有提交结果文件只在 E3/C3 扣，不再在 K1 扣）。
    原文自己也没有展开的标准设定（如每人无弹性供给一单位劳动）没有单独写出，不扣分。
+   必要的求导、积分、代入、消元和条件说明属于推导的实质内容，不是可忽略的措辞细节。即使最终公式正确，缺少必要计算也不能给相应推导检查点full；原文跳步不能免除复现报告补齐的要求。逐项核对已提交的完整计算，不以host_verified替代完整性审核。
 2. 每个非 pending 的判断都必须在 evidence 中引用提交材料中真实存在的条目 id（如 p12、eq4、step:s3_03、res:baseline）。引不到证据就只能给 pending。宿主会核对每个 id，不存在的 id 会被删除并导致降为 pending。
 3. 只写“已核对”“误差很小”“结果一致”而没有具体数值或可核对的文件，不能算作数值证据。需要提交数值解、误差或代码一致性的检查点，以材料中实际给出的内容为准。
    宿主证据：res:（推导链方程代入实际均衡解的残差）、trace:（单点追踪）、chk:（宿主按真实输出计算的结论方向/排序）、run:/cmp:（实际运行与参考对比）都由宿主计算；
@@ -376,6 +388,47 @@ def review_prompt(pid,rubric,basis,submission):
         '\n\n原文页面阅读记录：'+store.encode(notes))
 
 
+def review_two_stages(jid,pid,rubric,basis,submission,need):
+    """Two independent reviewer conversations share a frozen rubric and submission."""
+    import engine,derivation_agent
+    process_ids={'A1','A2','A3','A4','D1','D2','D3','D4','E1','C1','C2','C4'}
+    result_track=rubric.get('kind')=='result' or rubric['id'].startswith('result')
+    rules=REVIEWER_RULES
+    if result_track:
+        import result_agent
+        rules=result_agent.REVIEWER_RULES
+        process_ids={'O1','O3','M1','M4'}
+    material=[{k:i[k] for k in ('id','kind','title','text','latex','section','host_verified') if i.get(k) not in ('',None,{},[])} for i in submission['items']]
+    notes=derivation_agent.notes_by_batch(pid)
+    answer={'summary':'','verdicts':[],'conclusions':[],'scope_status':[]}
+    summaries=[]
+    review_session=pid+':'+store.uid()
+    for role in ('process','outcome'):
+        selected=[item for item in need if (item['checkpoint_id'] in process_ids)==(role=='process')]
+        if not selected:continue
+        process=role=='process'
+        label='审核 Agent 1：复现过程' if process else '审核 Agent 2：实际结果与经济学解释'
+        catalog.job_update(jid,stage=label)
+        visible=material if not process else [item for item in material if item['kind'] in ('text','equation','assumption','derivation_step','coverage','code','code_map','provenance')]
+        instruction=('只检查假设、理论推导、参数数据和代码实现过程。不要评价实际结果是否支持原文结论；conclusions与scope_status返回空列表。'
+                     if process else '根据真实运行、残差和对照证据审核结果有效性、结论支持程度和解释。不要重评过程审核的检查点。')
+        prompt=(label+'。'+rules+'\n本角色职责：'+instruction+
+                ('\n返修意见只指出复现者自身的问题和目标口径，不向复现者披露目标论文的模型假设、方程和作者代码。' if result_track else '')+
+                '\n本次只评价以下检查点：'+store.encode(selected)+
+                '\n评价模式与共用范围：'+store.encode({'mode':basis.get('mode'),'common':basis.get('common',{})})+
+                ('\n本次没有预设的待检验结论，conclusions与scope_status返回空列表。' if basis.get('mode')=='single' else '')+
+                '\n研究问题和结论：'+store.encode(basis.get('questions',[]))+
+                '\n提交材料：'+store.encode(visible)+'\n原文阅读记录：'+store.encode(notes))
+        response=engine.ask(jid,pid,prompt,REVIEW,kind='audit_'+role,session=('audit_'+role,review_session))
+        keys={(item['checkpoint_id'],item['scope']) for item in selected}
+        answer['verdicts'].extend(item for item in response['verdicts'] if (item['checkpoint_id'],item['scope']) in keys)
+        summaries.append(label+'：'+response['summary'])
+        if not process:
+            answer['conclusions']=response['conclusions'];answer['scope_status']=response['scope_status']
+    answer['summary']='\n'.join(summaries)
+    return answer
+
+
 def run_review(jid,pid,options):
     import engine
     sid=options.get('submission_id')
@@ -389,7 +442,9 @@ def run_review(jid,pid,options):
     else:basis,revision=single_basis(),0
     rubric=evaluation.rubric_get(basis['rubric']['id'],basis['rubric']['version'])
     catalog.job_update(jid,stage='独立审稿：按 '+rubric['title']+' 逐个检查点评审（新会话，不继承撰写上下文）')
-    answer=engine.ask(jid,pid,review_prompt(pid,rubric,basis,sub),REVIEW,kind='evaluation_review',session=('review',jid))
+    pairs=applicable(rubric,basis)
+    need=[{'checkpoint_id':c['id'],'scope':scope,'dimension':d['title'],**{key:c[key] for key in ('title','points','criteria','full','half','zero','full_requires')}} for d,c,scope in pairs]
+    answer=review_two_stages(jid,pid,rubric,basis,sub,need)
     # Keep only what the frozen basis asks for; anything else the reviewer invents stays in raw, never scored.
     pairs={(c['id'],scope) for _,c,scope in applicable(rubric,basis)}
     claims={k['id'] for q in basis['questions'] for k in q['conclusions']};scopes={q['id'] for q in basis['questions']}
@@ -558,7 +613,8 @@ def state_digest(pid):
         plan=c.execute('SELECT revision FROM experiment_plans WHERE paper_id=?',(pid,)).fetchone()
         runs=[tuple(r) for r in c.execute('SELECT id,status,updated FROM runs WHERE paper_id=? ORDER BY id',(pid,))]
         ev=[r[0] for r in c.execute('SELECT id FROM evaluation_evidence WHERE paper_id=? ORDER BY id',(pid,))]
-    return store.digest({'derivation':record['gate'].get('digest') if record else None,'plan':plan[0] if plan else None,'runs':runs,'evidence':ev})
+    import process_analysis
+    return store.digest({'derivation':record['gate'].get('digest') if record else None,'process':process_analysis.state_digest(pid,record) if record else None,'plan':plan[0] if plan else None,'runs':runs,'evidence':ev})
 
 
 def signed_off(pid):
@@ -612,10 +668,13 @@ def stage(jid,pid,checkpoint):
         if s['passed']:
             return checkpoint('awaiting_review',f"复现评分 {s['total']:.1f} 分，已达标；请研究员在“复现评分”页终审",next_action='review',review_id=review['id'])
         issues=derivation_issues(review)
-        if not issues or rounds['count']>=REPAIR_ROUNDS:
+        import repair_policy
+        stalled=repair_policy.stalled(rounds,issues)
+        store.set_setting(key,rounds)
+        if not issues or rounds['count']>=repair_policy.limit(REPAIR_ROUNDS) or stalled:
             other=[v for v in review['final_verdicts'] if v['tier']!='full' and v not in issues]
             return checkpoint('awaiting_review',f"复现评分 {s['total']:.1f} 分，未达标（{'；'.join(s['reasons'][:3])}）。"
-                +('已完成自动定点返修 '+str(rounds['count'])+' 轮；' if rounds['count'] else '')+f"{len(other)+len(issues)} 项意见待研究员裁决或处理，见“复现评分”页",
+                +('已完成自动定点返修 '+str(rounds['count'])+' 轮；' if rounds['count'] else '')+('连续两轮未减少未解决问题；' if stalled else '')+f"{len(other)+len(issues)} 项意见待研究员裁决或处理，见“复现评分”页",
                 next_action='review',review_id=review['id'])
         rounds['count']+=1;store.set_setting(key,rounds)
         checkpoint('repairing',f"按审稿意见定点返修推导链（第 {rounds['count']} 轮，{len(issues)} 条）")

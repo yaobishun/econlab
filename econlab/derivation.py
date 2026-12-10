@@ -26,7 +26,7 @@ _REF=_object(page=_INT,quote=_STR,asset_id=_STR)
 _EVIDENCE=_array(_REF)
 _EQ=_object(lhs=_STR,rhs=_STR)
 _EQS=_array(_EQ)
-_SYMBOL=_object(name=_STR,latex=_STR,meaning=_STR,
+_SYMBOL=_object(name={'type':'string','description':'合法的内部标识符，例如 H；下标只填入 indices，例如 ["n"]。不要把 H[n] 写成 name。'},latex=_STR,meaning=_STR,
     role=_enum('parameter','exogenous','endogenous','definition','multiplier','index','size','variable','function','constant'),
     domain=_enum('positive','nonnegative','real','unit_interval','gt_one','positive_integer'),
     indices=_STRINGS,range=_STR,section=_STR,note=_STR)
@@ -567,12 +567,15 @@ def _check_revision(identifier, actual, expected):
 
 def save(pid, doc, expected_revision, actor, reason):
     import catalog
+    from derivation_symbols import guard_symbol_removals
     with store.db() as c:
         _revision(c,'derivation_chains','paper_id',pid,expected_revision)
         if not c.execute('SELECT 1 FROM papers WHERE id=?',(pid,)).fetchone():
             raise ValueError(f'{pid} paper_id unknown_paper')
+        previous=c.execute('SELECT document FROM derivation_chains WHERE paper_id=?',(pid,)).fetchone()
     _require_shape(doc,SCHEMA)
     doc=copy.deepcopy(doc)
+    if previous:guard_symbol_removals(store.decode(previous[0]),doc)
     for name in ('paper_equations','assumptions','steps'):
         for i,item in enumerate(doc[name]):
             try:item['evidence']=catalog.check_evidence(pid,item['evidence'],True)
@@ -604,6 +607,7 @@ def apply_patch(doc, changes):
     if not isinstance(changes,dict):_require_shape(changes,PATCH)
     defaults={field:[] for field in PATCH['properties'] if field!='reason'}
     _require_shape({'reason':'',**defaults,**changes},PATCH)
+    before=doc
     doc=copy.deepcopy(doc)
     for name,key in (('steps','id'),('symbols','name'),('assumptions','id'),('paper_equations','label')):
         items=doc[name]
@@ -623,6 +627,8 @@ def apply_patch(doc, changes):
                 elif len(matches)>1:raise ValueError(f'{target} {field} ambiguous_patch_target')
                 elif matches:items[matches[0]]=copy.deepcopy(item)
                 else:items.append(copy.deepcopy(item))
+    from derivation_symbols import guard_symbol_removals
+    guard_symbol_removals(before,doc)
     return doc
 
 
@@ -707,6 +713,8 @@ def _record(c,pid):
     counts=Counter(s['effective_status'] for s in report['steps'].values())
     record['gate']={'passed':not blocking,'blocking':blocking,'counts':dict(counts),
                     'revision':record['revision'],'digest':record['digest']}
+    import process_analysis
+    process_analysis.extend_gate(c,record)
     return record
 
 
@@ -766,7 +774,7 @@ _STATUS_ZH={'verified':'机器核验通过','declared':'定义 / 原文条件','
     'rejected':'人工审核退回','failed':'核验失败','invalid':'结构不合格'}
 _TYPE_ZH={'definition':'定义','optimization':'最优化','algebra':'代数变换','lemma_instance':'引理实例化',
     'equilibrium':'均衡系统','algorithm':'求解算法','counterfactual':'反事实'}
-_ORIGIN_ZH={'paper_explicit':'原文明示','paper_implicit':'原文隐含','ai_supplement':'AI 补充'}
+_ORIGIN_ZH={'paper_explicit':'原文条件','paper_implicit':'原文隐含','ai_supplement':'AI 补充'}
 _CHECK_ZH={'identity':'恒等式','numeric':'数值探针','solve':'解方程','optimization':'一阶条件','homogeneity':'齐次性'}
 _CHECK_STATUS_ZH={'pass':'通过','fail':'不成立','inconclusive':'无法判定','error':'检查出错'}
 _METHOD_ZH={'symbolic':'符号运算','numeric':'随机数值','worker':'核验进程'}
@@ -788,6 +796,12 @@ def _natural(sid):
 
 def render_markdown(record):
     """Expert-readable derivation document: every step with status, formulas and check results."""
+    import process_analysis
+    companion=process_analysis.get(record['paper_id'],record) if record.get('paper_id') else None
+    if companion and companion['current']:
+        return '\n'.join(['# 模型与过程复现','',f"推导第 {record['revision']} 版 · 模型分析第 {companion['revision']} 版",
+                         '','过程验收：'+('已通过' if record['gate']['passed'] else '仍有待补齐或核对的内容'),
+                         *process_analysis.markdown(record,companion)])
     doc=record['document'];report=record['verification'];gate=record.get('gate') or {}
     sections=list(dict.fromkeys([*doc['scope']['sections'],*(s['section'] for s in doc['steps'])]))
     def block(latex):

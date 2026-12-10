@@ -53,7 +53,9 @@ class Base(unittest.TestCase):
         def ask(jid,pid,prompt,schema=None,images=None,kind='analysis',task=None,session=None):
             self.calls.append({'kind':kind,'prompt':prompt,'session':session})
             if not queue:raise AssertionError('unexpected agent call: '+kind)
-            answer=queue.pop(0);return answer(prompt) if callable(answer) else answer
+            # Both roles receive the same synthetic full answer; production filters each role's checkpoints.
+            answer=queue[0] if kind=='audit_process' else queue.pop(0)
+            return answer(prompt) if callable(answer) else answer
         return patch('engine.ask',side_effect=ask)
 
     def job(self,kind='evaluation'):
@@ -211,7 +213,7 @@ class ControllerStage(Base):
         with patch.object(evaluation_agent,'gates',return_value={'derivation':True,'residuals':True}),\
              patch.object(derivation_agent,'stage',return_value=None),self.agent(answers):
             out=evaluation_agent.stage(self.job(),self.pid,self.cp)
-        self.assertEqual([c['kind'] for c in self.calls],['evaluation_review','derivation_review_repair']*2+['evaluation_review'])
+        self.assertEqual([c['kind'] for c in self.calls],['audit_process','audit_outcome','derivation_review_repair']*2+['audit_process','audit_outcome'])
         self.assertEqual(out['status'],'awaiting_review');self.assertIn('自动定点返修 2 轮',out['stage'])
         logs=evaluation.repair_log_list(self.pid);self.assertEqual(len(logs),2);self.assertEqual(logs[0]['targets'],['step:s17'])
         with patch.object(evaluation_agent,'gates',return_value={'derivation':True,'residuals':True}),self.agent([]):

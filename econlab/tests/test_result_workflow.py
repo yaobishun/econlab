@@ -70,14 +70,14 @@ class ResultFlow(Base):
         out=self.to_confirmation()
         self.assertEqual(out['status'],'awaiting_review');self.assertIn('确认',out['stage'])
         kinds=[c['kind'] for c in self.calls];self.assertEqual(kinds,['result_study','result_derivation','result_solver','result_residuals','result_code_map','result_analysis'])
-        self.assertTrue(all(c['session'][0] in ('result_study','result_code_map') for c in self.calls))
+        self.assertTrue(all(c['session'][0] in ('result_author_v2','result_code_map') for c in self.calls))
         # The authoring agent never receives the reference answer file or the author's code.
         self.assertNotIn(self.ref['id']+'"', self.calls[2]['prompt']);self.assertIn('data/geo.json',self.calls[2]['prompt'])
         g=rs.gates(self.sid);self.assertEqual(g,{'non_original':True,'alt_derivation':True,'alt_residuals':True,'runs':True})
         self.assertIn('结果导向研究方案待确认',[x['label'] for x in evaluation_agent.todo(self.pid)])
         view=rs.get(self.sid);rs.confirm(self.sid,view['revision'],'研究员','试点方案可以')
         with self.agent([self.reviewer()]):out=result_agent.stage(self.job(),self.pid,self.sid)
-        self.assertEqual(self.calls[-1]['session'][0],'result_review');self.assertIn('达标',out['stage'])
+        self.assertEqual(self.calls[-1]['session'][0],'audit_outcome');self.assertIn('达标',out['stage'])
         rv=evaluation.review_get(out['review_id'],gates=rs.gates(self.sid))
         s=rv['final_score'];self.assertEqual(s['kind'],'result')
         self.assertAlmostEqual(s['total'],60.0,places=6)            # Q2 (40 %) not started keeps its weight

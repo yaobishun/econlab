@@ -1,0 +1,841 @@
+{
+  "source_sha256": "78ad64c4561d4a10e13a05802ef9db10f06222fbf4bd54e388cf144cf0f92369",
+  "citation": "Redding & Rossi-Hansberg (2017), Quantitative Spatial Economics, pp.35–50",
+  "status": "draft_requires_independent_review",
+  "equations": [
+    {
+      "label": "(1)",
+      "title": "居民怎样分配商品和住房支出",
+      "page": 15,
+      "original_latex": "U_n=\\left(\\frac{C_n}{\\alpha}\\right)^\\alpha\\left(\\frac{h_n}{1-\\alpha}\\right)^{1-\\alpha},\\qquad 0<\\alpha<1.",
+      "starting_point": "这是偏好假设，不是从其他方程“证明”出来的。C_n 是每人商品组合，h_n 是每人住房用地。除以份额的归一化不改变最优选择，能使间接效用的系数更简洁。 给定收入 v_n、商品组合价格 P_n 和地租 r_n，消费者的问题为：",
+      "lines": [
+        {
+          "latex": "\\max_{C_n,h_n>0}\\ \\alpha\\ln(C_n/\\alpha)+(1-\\alpha)\\ln[h_n/(1-\\alpha)]\\quad\\text{s.t. }P_nC_n+r_nh_n=v_n.",
+          "reason": "这是偏好假设，不是从其他方程“证明”出来的。C_n 是每人商品组合，h_n 是每人住房用地。除以份额的归一化不改变最优选择，能使间接效用的系数更简洁。 给定收入 v_n、商品组合价格 P_n 和地租 r_n，消费者的问题为："
+        },
+        {
+          "latex": "\\frac{\\alpha}{C_n}=tP_n,\\qquad\\frac{1-\\alpha}{h_n}=tr_n.",
+          "reason": "引入预算乘子 t，分别求导："
+        },
+        {
+          "latex": "\\alpha=tP_nC_n,\\quad 1-\\alpha=tr_nh_n\\ \\Longrightarrow\\ 1=tv_n\\ \\Longrightarrow\\ t=1/v_n.",
+          "reason": "分别乘以 C_n 和 h_n，再加总，用预算约束消去支出："
+        },
+        {
+          "latex": "C_n=\\frac{\\alpha v_n}{P_n},\\qquad h_n=\\frac{(1-\\alpha)v_n}{r_n}.",
+          "reason": "所以："
+        },
+        {
+          "latex": "V_n=\\left(\\frac{v_n}{P_n}\\right)^\\alpha\\left(\\frac{v_n}{r_n}\\right)^{1-\\alpha}=\\frac{v_n}{P_n^\\alpha r_n^{1-\\alpha}}.",
+          "reason": "代回效用： 经济含义：收入的 α 花在商品上，其余花在住房上。后面的土地需求和福利公式由这里开始。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "经济含义：收入的 α 花在商品上，其余花在住房上。后面的土地需求和福利公式由这里开始。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(2)",
+      "title": "从CES原始函数推出需求与价格指数",
+      "page": 15,
+      "original_latex": "C_n=\\left[\\sum_i\\int_0^{M_i}c_{ni}(j)^\\rho\\,dj\\right]^{1/\\rho},\\qquad P_n=\\left[\\sum_i\\int_0^{M_i}p_{ni}(j)^{1-\\sigma}\\,dj\\right]^{1/(1-\\sigma)}.",
+      "starting_point": "第一个是品种聚合的偏好设定。ρ=(σ−1)/σ∈(0,1)，表示不同品种不能完全替代。第二个要从给定 C_n 时最小化购买成本推出来，不能直接略过。 令 S_n=Σ_i∫c_ni(j)^ρdj。最小化 Σ_i∫p_ni(j)c_ni(j)dj，约束 S_n≥C_n^ρ。用乘子 ν，内点一阶条件为：",
+      "lines": [
+        {
+          "latex": "p_{ni}(j)=\\nu\\rho\\,c_{ni}(j)^{\\rho-1}.",
+          "reason": "第一个是品种聚合的偏好设定。ρ=(σ−1)/σ∈(0,1)，表示不同品种不能完全替代。第二个要从给定 C_n 时最小化购买成本推出来，不能直接略过。 令 S_n=Σ_i∫c_ni(j)^ρdj。最小化 Σ_i∫p_ni(j)c_ni(j)dj，约束 S_n≥C_n^ρ。用乘子 ν，内点一阶条件为："
+        },
+        {
+          "latex": "c_{ni}(j)=\\left[\\frac{p_{ni}(j)}{\\nu\\rho}\\right]^{-\\sigma}=(\\nu\\rho)^\\sigma p_{ni}(j)^{-\\sigma}.",
+          "reason": "因为 ρ−1=−1/σ，两边移项并取 −σ 次方："
+        },
+        {
+          "latex": "C_n^\\rho=(\\nu\\rho)^{\\sigma-1}Z_n\\quad\\Longrightarrow\\quad(\\nu\\rho)^\\sigma=C_nZ_n^{-\\sigma/(\\sigma-1)}.",
+          "reason": "将此式代回聚合约束。记 Z_n=Σ_i∫p_ni(j)^(1−σ)dj，利用 σρ=σ−1："
+        },
+        {
+          "latex": "c_{ni}(j)=C_n\\left[\\frac{p_{ni}(j)}{P_n}\\right]^{-\\sigma}.",
+          "reason": "定义 P_n=Z_n^(1/(1−σ))，则 Z_n^(−σ/(σ−1))=P_n^σ，因此："
+        },
+        {
+          "latex": "\\sum_i\\int p_{ni}(j)c_{ni}(j)dj=C_nP_n^\\sigma Z_n=C_nP_n.",
+          "reason": "总成本为： 最后一步使用 P_n^σZ_n=P_n，因此 P_n 确实是购买一单位商品组合的最低成本。这同时得到定价推导必需的需求函数。企业是足够小的垄断竞争企业，定价时把 C_n 和 P_n 当作给定。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "最后一步使用 P_n^σZ_n=P_n，因此 P_n 确实是购买一单位商品组合的最低成本。这同时得到定价推导必需的需求函数。企业是足够小的垄断竞争企业，定价时把 C_n 和 P_n 当作给定。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(3)",
+      "title": "从生产技术写出劳动成本",
+      "page": 15,
+      "original_latex": "l_i(j)=F+\\frac{x_i(j)}{A_i}.",
+      "starting_point": "这是技术假设。F 为无论产量多少都要支付的固定用工；生产一单位产品还需要 1/A_i 单位劳动。x_i(j) 为工厂生产量，包括在运输途中损耗的产品。 劳动乘工资得到总成本，随后求导得到边际成本：",
+      "lines": [
+        {
+          "latex": "TC_i(x)=w_iF+\\frac{w_i}{A_i}x,\\qquad MC_i=\\frac{dTC_i}{dx}=\\frac{w_i}{A_i}.",
+          "reason": "这是技术假设。F 为无论产量多少都要支付的固定用工；生产一单位产品还需要 1/A_i 单位劳动。x_i(j) 为工厂生产量，包括在运输途中损耗的产品。 劳动乘工资得到总成本，随后求导得到边际成本："
+        },
+        {
+          "latex": "m_{ni}=d_{ni}\\frac{w_i}{A_i}.",
+          "reason": "运到 n 地的一单位消费需要工厂发出 d_ni 单位，所以到岸边际成本为： 固定成本产生规模经济：平均用工 F/x+1/A_i 随产量增加而下降。这里的生产函数是劳动需求形式，不是Cobb–Douglas生产函数。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "固定成本产生规模经济：平均用工 F/x+1/A_i 随产量增加而下降。这里的生产函数是劳动需求形式，不是Cobb–Douglas生产函数。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(4)",
+      "title": "企业利润最大化如何推出加成定价",
+      "page": 15,
+      "original_latex": "p_{ni}(j)=\\frac{\\sigma}{\\sigma-1}d_{ni}\\frac{w_i}{A_i}.",
+      "starting_point": "先从式（2）的需求开始。若该市场有 L_n 位相同消费者，则企业面对的总需求为：",
+      "lines": [
+        {
+          "latex": "q(p)=L_nC_nP_n^\\sigma p^{-\\sigma}=B_np^{-\\sigma},\\qquad B_n\\equiv L_nC_nP_n^\\sigma.",
+          "reason": "先从式（2）的需求开始。若该市场有 L_n 位相同消费者，则企业面对的总需求为："
+        },
+        {
+          "latex": "q'(p)=-\\sigma B_np^{-\\sigma-1}=-\\sigma\\frac{q(p)}p.",
+          "reason": "单个企业把 B_n 视为常数。对价格求导："
+        },
+        {
+          "latex": "\\pi'(p)=q(p)+(p-m)q'(p)=q(p)-\\sigma(p-m)\\frac{q(p)}p.",
+          "reason": "给定该市场边际成本 m=m_ni，固定成本不影响对 p 的求导。可变利润为 π(p)=(p−m)q(p)，用乘积求导法则："
+        },
+        {
+          "latex": "1-\\sigma\\frac{p-m}{p}=0\\ \\Longrightarrow\\ p=\\sigma(p-m)\\ \\Longrightarrow\\ (\\sigma-1)p=\\sigma m.\\ \\Longrightarrow\\ p=\\frac{\\sigma}{\\sigma-1}m=\\frac{\\sigma}{\\sigma-1}d_{ni}\\frac{w_i}{A_i}",
+          "reason": "令导数等于零，并利用 q(p)>0："
+        },
+        {
+          "latex": "\\pi''(p)=2q'(p)+(p-m)q''(p),\\qquad q''(p)=\\sigma(\\sigma+1)\\frac{q(p)}{p^2}.",
+          "reason": "所以 p=σm/(σ−1)，代入 m=d_niw_i/A_i 即得到式（4）。二阶条件也应检查："
+        },
+        {
+          "latex": "\\left.\\pi''(p)\\right|_{p-m=p/\\sigma}=\\left[-2\\sigma+(\\sigma+1)\\right]\\frac{q(p)}p=-\\frac{(\\sigma-1)q(p)}p<0.",
+          "reason": " 直觉：提高价格，一方面让原有销量赚得更多，另一方面减少销量。最优价格让两种边际效应抵消。σ越大，消费者越容易换品种，加成越低。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "直觉：提高价格，一方面让原有销量赚得更多，另一方面减少销量。最优价格让两种边际效应抵消。σ越大，消费者越容易换品种，加成越低。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(5)",
+      "title": "自由进入和零利润怎样决定企业产量",
+      "page": 15,
+      "original_latex": "\\bar x_i=A_i(\\sigma-1)F.",
+      "starting_point": "令 p_i=σw_i/[(σ−1)A_i] 为离岸价。市场 n 消费 q_ni 单位，工厂须生产 d_niq_ni 单位。因此总工厂产量和收入分别为：",
+      "lines": [
+        {
+          "latex": "x_i=\\sum_nd_{ni}q_{ni},\\qquad R_i=\\sum_np_{ni}q_{ni}=p_i\\sum_nd_{ni}q_{ni}=p_ix_i.",
+          "reason": "令 p_i=σw_i/[(σ−1)A_i] 为离岸价。市场 n 消费 q_ni 单位，工厂须生产 d_niq_ni 单位。因此总工厂产量和收入分别为："
+        },
+        {
+          "latex": "\\pi_i=\\left(p_i-\\frac{w_i}{A_i}\\right)x_i-w_iF.",
+          "reason": "扣除变动成本和固定成本："
+        },
+        {
+          "latex": "p_i-\\frac{w_i}{A_i}=\\frac{w_i}{(\\sigma-1)A_i}.",
+          "reason": "将加成定价代入："
+        },
+        {
+          "latex": "0=\\frac{w_ix_i}{(\\sigma-1)A_i}-w_iF\\ \\Longrightarrow\\ x_i=A_i(\\sigma-1)F.",
+          "reason": "自由进入使利润归零： 这一步用的是所有市场合计的企业利润，不能错误地要求每个目的地单独承担一整份固定成本。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "这一步用的是所有市场合计的企业利润，不能错误地要求每个目的地单独承担一整份固定成本。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(6)",
+      "title": "为什么每家企业用工相同",
+      "page": 16,
+      "original_latex": "\\bar l=\\sigma F.",
+      "starting_point": "把式（5）代入式（3）：",
+      "lines": [
+        {
+          "latex": "l_i=F+\\frac{A_i(\\sigma-1)F}{A_i}=F+(\\sigma-1)F=\\sigma F.",
+          "reason": "把式（5）代入式（3）： 生产率提高使企业产量增加，但增加的产量恰好抵消单位用工下降，所以均衡用工不随生产率变化。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "生产率提高使企业产量增加，但增加的产量恰好抵消单位用工下降，所以均衡用工不随生产率变化。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(7)",
+      "title": "如何从劳动市场出清得到品种数",
+      "page": 16,
+      "original_latex": "M_i=\\frac{L_i}{\\sigma F}.",
+      "starting_point": "每家企业生产一种品种，每家用工 σF，当地所有劳动都被企业雇用：",
+      "lines": [
+        {
+          "latex": "\\int_0^{M_i}\\bar l\\,dj=M_i\\sigma F=L_i.",
+          "reason": "每家企业生产一种品种，每家用工 σF，当地所有劳动都被企业雇用： 两边除以 σF 得到式（7）。这是劳动需求等于劳动供给，不是额外假设一个与人口无关的企业数量。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "两边除以 σF 得到式（7）。这是劳动需求等于劳动供给，不是额外假设一个与人口无关的企业数量。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(8)",
+      "title": "把企业定价和品种数代入价格指数",
+      "page": 16,
+      "original_latex": "P_n=\\frac{\\sigma}{\\sigma-1}\\left(\\frac1{\\sigma F}\\right)^{1/(1-\\sigma)}\\left[\\sum_iL_i\\left(d_{ni}\\frac{w_i}{A_i}\\right)^{1-\\sigma}\\right]^{1/(1-\\sigma)}.",
+      "starting_point": "同一地区的企业具有相同生产率和价格，故式（2）的品种积分等于品种数乘共同价格的幂：",
+      "lines": [
+        {
+          "latex": "P_n^{1-\\sigma}=\\sum_iM_ip_{ni}^{1-\\sigma}=\\sum_i\\frac{L_i}{\\sigma F}\\left(\\frac\\sigma{\\sigma-1}d_{ni}\\frac{w_i}{A_i}\\right)^{1-\\sigma}.",
+          "reason": "同一地区的企业具有相同生产率和价格，故式（2）的品种积分等于品种数乘共同价格的幂："
+        },
+        {
+          "latex": "P_n^{1-\\sigma}=\\frac1{\\sigma F}\\left(\\frac\\sigma{\\sigma-1}\\right)^{1-\\sigma}\\sum_iL_i\\left(d_{ni}\\frac{w_i}{A_i}\\right)^{1-\\sigma}.",
+          "reason": "把共同常数移出求和： 两边取 1/(1−σ) 次方即得式（8）。较多、较便宜、运输更便利的品种会降低生活成本。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "两边取 1/(1−σ) 次方即得式（8）。较多、较便宜、运输更便利的品种会降低生活成本。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(9)",
+      "title": "如何推出双边贸易份额",
+      "page": 16,
+      "original_latex": "\\pi_{ni}=\\frac{M_ip_{ni}^{1-\\sigma}}{\\sum_kM_kp_{nk}^{1-\\sigma}}=\\frac{L_i(d_{ni}w_i/A_i)^{1-\\sigma}}{\\sum_kL_k(d_{nk}w_k/A_k)^{1-\\sigma}}.",
+      "starting_point": "一位消费者购买来自 i 的全部品种的支出是：",
+      "lines": [
+        {
+          "latex": "e_{ni}=\\int_0^{M_i}p_{ni}c_{ni}(j)dj=M_iC_nP_n^\\sigma p_{ni}^{1-\\sigma}.",
+          "reason": "一位消费者购买来自 i 的全部品种的支出是："
+        },
+        {
+          "latex": "\\pi_{ni}=M_ip_{ni}^{1-\\sigma}P_n^{\\sigma-1}=\\frac{M_ip_{ni}^{1-\\sigma}}{P_n^{1-\\sigma}}.",
+          "reason": "总商品支出为 P_nC_n，相除得到： 使用式（2）写出分母，再代入 M_i=L_i/(σF) 和式（4）。分子分母共同的 (σF)^(−1)[σ/(σ−1)]^(1−σ) 抵消，得到原式。 下标顺序：π_ni 是 n 地买自 i 地的份额；对供货地 i 求和等于1。人口既决定需求，也通过品种数影响供给。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "使用式（2）写出分母，再代入 M_i=L_i/(σF) 和式（4）。分子分母共同的 (σF)^(−1)[σ/(σ−1)]^(1−σ) 抵消，得到原式。 下标顺序：π_ni 是 n 地买自 i 地的份额；对供货地 i 求和等于1。人口既决定需求，也通过品种数影响供给。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(10)",
+      "title": "为什么本地采购份额能表示价格指数",
+      "page": 16,
+      "original_latex": "P_n=\\frac\\sigma{\\sigma-1}\\left(\\frac{L_n}{\\sigma F\\pi_{nn}}\\right)^{1/(1-\\sigma)}\\frac{w_n}{A_n}.",
+      "starting_point": "取式（9）的 i=n，使用 d_nn=1：",
+      "lines": [
+        {
+          "latex": "\\pi_{nn}=\\frac{M_np_{nn}^{1-\\sigma}}{P_n^{1-\\sigma}}\\ \\Longrightarrow\\ P_n^{1-\\sigma}=\\frac{M_np_{nn}^{1-\\sigma}}{\\pi_{nn}}.",
+          "reason": "取式（9）的 i=n，使用 d_nn=1："
+        },
+        {
+          "latex": "P_n=p_{nn}\\left(\\frac{M_n}{\\pi_{nn}}\\right)^{1/(1-\\sigma)}.",
+          "reason": "两边取 1/(1−σ) 次方： 再分别代入 p_nn=σw_n/[(σ−1)A_n] 与 M_n=L_n/(σF)，即得到原式。它是式（8）的等价改写，不是新增约束。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "再分别代入 p_nn=σw_n/[(σ−1)A_n] 与 M_n=L_n/(σF)，即得到原式。它是式（8）的等价改写，不是新增约束。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(11)",
+      "title": "土地收入返还如何改变人均收入",
+      "page": 16,
+      "original_latex": "v_nL_n=w_nL_n+(1-\\alpha)v_nL_n=\\frac{w_nL_n}{\\alpha}.",
+      "starting_point": "工资收入是 w_nL_n；住房支出份额为 1−α，全部住房支出成为地租，再按人头返还当地居民。因此：",
+      "lines": [
+        {
+          "latex": "v_n=w_n+(1-\\alpha)v_n\\ \\Longrightarrow\\ \\alpha v_n=w_n\\ \\Longrightarrow\\ v_n=w_n/\\alpha.",
+          "reason": "工资收入是 w_nL_n；住房支出份额为 1−α，全部住房支出成为地租，再按人头返还当地居民。因此："
+        },
+        {
+          "latex": "E_n^{goods}=\\alpha v_nL_n=w_nL_n.",
+          "reason": "乘以人口得到原式。当地总商品支出则为： 这是后面收入—销售平衡方程使用 w_nL_n 的原因；不能把总收入 v_nL_n 与工资收入混为一谈。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "这是后面收入—销售平衡方程使用 w_nL_n 的原因；不能把总收入 v_nL_n 与工资收入混为一谈。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(12)",
+      "title": "从住房需求推出地租",
+      "page": 16,
+      "original_latex": "r_n=\\frac{(1-\\alpha)v_nL_n}{H_n}=\\frac{1-\\alpha}{\\alpha}\\frac{w_nL_n}{H_n}.",
+      "starting_point": "式（1）的一阶条件给出每人住房需求 h_n=(1−α)v_n/r_n。土地市场出清要求：",
+      "lines": [
+        {
+          "latex": "H_n=L_nh_n=L_n\\frac{(1-\\alpha)v_n}{r_n}.",
+          "reason": "式（1）的一阶条件给出每人住房需求 h_n=(1−α)v_n/r_n。土地市场出清要求： 两边乘 r_n/H_n，再用 v_n=w_n/α，便得到原式。土地不变时，人口和收入增加会抬高地租。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "两边乘 r_n/H_n，再用 v_n=w_n/α，便得到原式。土地不变时，人口和收入增加会抬高地租。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(13)",
+      "title": "自由迁移为何要求实际收入相等",
+      "page": 16,
+      "original_latex": "V_n=\\frac{v_n}{P_n^\\alpha r_n^{1-\\alpha}}=\\bar V.",
+      "starting_point": "第一个等号已经由式（1）的最优消费推导得到。第二个等号来自无迁移成本、同质劳动、相同偏好的空间选择：如果两个有人居住的地区福利不同，居民会向福利高的地区迁移，原配置不能维持。 对任意两个有人的地区 n、k，均衡必须有 V_n=V_k。用共同值 V̄ 表示。无人居住地区应使用“不高于共同福利”的进入条件，不能对空地区不加区分地强写等号。两国实验则分别使用各自国内的共同福利。",
+      "lines": [],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "第一个等号已经由式（1）的最优消费推导得到。第二个等号来自无迁移成本、同质劳动、相同偏好的空间选择：如果两个有人居住的地区福利不同，居民会向福利高的地区迁移，原配置不能维持。 对任意两个有人的地区 n、k，均衡必须有 V_n=V_k。用共同值 V̄ 表示。无人居住地区应使用“不高于共同福利”的进入条件，不能对空地区不加区分地强写等号。两国实验则分别使用各自国内的共同福利。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(14)",
+      "title": "把价格、地租、收入逐项代入福利",
+      "page": 17,
+      "original_latex": "\\bar V=\\frac{A_n^\\alpha H_n^{1-\\alpha}\\pi_{nn}^{-\\alpha/(\\sigma-1)}L_n^{-[\\sigma(1-\\alpha)-1]/(\\sigma-1)}}{\\alpha\\left(\\frac\\sigma{\\sigma-1}\\right)^\\alpha\\left(\\frac1{\\sigma F}\\right)^{\\alpha/(1-\\sigma)}\\left(\\frac{1-\\alpha}\\alpha\\right)^{1-\\alpha}}.",
+      "starting_point": "为逐项看清，记 m=σ/(σ−1)。先把式（10）写成负指数的形式：",
+      "lines": [
+        {
+          "latex": "P_n=m\\frac{w_n}{A_n}\\left(\\frac{L_n}{\\sigma F\\pi_{nn}}\\right)^{-1/(\\sigma-1)}.",
+          "reason": "为逐项看清，记 m=σ/(σ−1)。先把式（10）写成负指数的形式："
+        },
+        {
+          "latex": "P_n^\\alpha=m^\\alpha w_n^\\alpha A_n^{-\\alpha}L_n^{-\\alpha/(\\sigma-1)}(\\sigma F)^{\\alpha/(\\sigma-1)}\\pi_{nn}^{\\alpha/(\\sigma-1)},",
+          "reason": "取 α 次方，并将式（12）取 1−α 次方："
+        },
+        {
+          "latex": "r_n^{1-\\alpha}=\\left(\\frac{1-\\alpha}\\alpha\\right)^{1-\\alpha}w_n^{1-\\alpha}L_n^{1-\\alpha}H_n^{-(1-\\alpha)}.",
+          "reason": "将上式中的具体项代入并按本行所示形式整理；适用条件与符号含义见本式起点说明。"
+        },
+        {
+          "latex": "1-\\alpha-\\frac\\alpha{\\sigma-1}=\\frac{\\sigma(1-\\alpha)-1}{\\sigma-1}\\equiv g.",
+          "reason": "两式相乘，工资幂为 α+(1−α)=1；人口幂为： 代入 V_n=(w_n/α)/(P_n^αr_n^(1−α))，工资消去，其余项按分子分母整理，即得到式（14）。常数 (1/(σF))^(α/(1−σ)) 与 (σF)^(α/(σ−1)) 完全相同。 因此，价格指数中的品种效应与住房拥挤效应共同决定人口对福利的净影响；g>0 是下面使用的分散力量占优条件。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "代入 V_n=(w_n/α)/(P_n^αr_n^(1−α))，工资消去，其余项按分子分母整理，即得到式（14）。常数 (1/(σF))^(α/(1−σ)) 与 (σF)^(α/(σ−1)) 完全相同。 因此，价格指数中的品种效应与住房拥挤效应共同决定人口对福利的净影响；g>0 是下面使用的分散力量占优条件。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(15)",
+      "title": "共同福利如何推出人口份额",
+      "page": 17,
+      "original_latex": "\\lambda_n\\equiv\\frac{L_n}{\\bar L}=\\frac{[A_n^\\alpha H_n^{1-\\alpha}\\pi_{nn}^{-\\alpha/(\\sigma-1)}]^{(\\sigma-1)/[\\sigma(1-\\alpha)-1]}}{\\sum_k[A_k^\\alpha H_k^{1-\\alpha}\\pi_{kk}^{-\\alpha/(\\sigma-1)}]^{(\\sigma-1)/[\\sigma(1-\\alpha)-1]}}.",
+      "starting_point": "记 Z_n=A_n^αH_n^(1−α)π_nn^(−α/(σ−1))，把式（14）的共同常数记为 D>0，则 V̄=Z_n/(DL_n^g)。移项：",
+      "lines": [
+        {
+          "latex": "L_n^g=\\frac{Z_n}{D\\bar V}\\ \\Longrightarrow\\ L_n=Z_n^{1/g}(D\\bar V)^{-1/g}.",
+          "reason": "记 Z_n=A_n^αH_n^(1−α)π_nn^(−α/(σ−1))，把式（14）的共同常数记为 D>0，则 V̄=Z_n/(DL_n^g)。移项："
+        },
+        {
+          "latex": "\\bar L=(D\\bar V)^{-1/g}\\sum_kZ_k^{1/g}.",
+          "reason": "对所有地区求和： 两式相除，公共因子消去，得到原式。这里 π_nn 仍依赖工资和各地人口，因此不能只算一次就当作完整均衡。这是一个相互依赖的方程系统。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "两式相除，公共因子消去，得到原式。这里 π_nn 仍依赖工资和各地人口，因此不能只算一次就当作完整均衡。这是一个相互依赖的方程系统。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(16)",
+      "title": "如何消去工资得到纯人口方程组",
+      "page": 17,
+      "original_latex": "程（保留原文的辅助记号",
+      "starting_point": "从原文的设定与前述关系出发，以下展开计算。",
+      "lines": [
+        {
+          "latex": "L_n^{\\tilde\\sigma\\gamma_1}A_n^{-(\\sigma-1)^2/(2\\sigma-1)}H_n^{-\\sigma(\\sigma-1)(1-\\alpha)/[\\alpha(2\\sigma-1)]}=\\bar W^{1-\\sigma}\\sum_i\\frac1{\\sigma F}\\left(\\frac\\sigma{\\sigma-1}d_{ni}\\right)^{1-\\sigma}\\left(L_i^{\\tilde\\sigma\\gamma_1}\\right)^{\\gamma_2/\\gamma_1}A_i^{\\sigma(\\sigma-1)/(2\\sigma-1)}H_i^{(\\sigma-1)^2(1-\\alpha)/[\\alpha(2\\sigma-1)]}.",
+          "reason": "将上式中的具体项代入并按本行所示形式整理；适用条件与符号含义见本式起点说明。"
+        },
+        {
+          "latex": "\\tilde\\sigma=\\frac{\\sigma-1}{2\\sigma-1},\\qquad\\gamma_1=\\frac{\\sigma(1-\\alpha)}\\alpha,\\qquad\\gamma_2=1+\\frac\\sigma{\\sigma-1}-\\frac{(\\sigma-1)(1-\\alpha)}\\alpha.",
+          "reason": "将上式中的具体项代入并按本行所示形式整理；适用条件与符号含义见本式起点说明。"
+        },
+        {
+          "latex": "P_n^\\alpha=\\frac{w_n/\\alpha}{\\bar V[(1-\\alpha)w_nL_n/(\\alpha H_n)]^{1-\\alpha}}\\ \\Longrightarrow\\ P_n=K w_n(H_n/L_n)^t,",
+          "reason": "这一步最容易被省略。先由式（11）—（13）整理出价格与工资的关系。令 t=(1−α)/α："
+        },
+        {
+          "latex": "w_n=\\xi^{-1/z}A_n^sL_n^{b/z}H_n^{-b/z}.",
+          "reason": "其中 K=[αV̄((1−α)/α)^(1−α)]^(−1/α)，是所有地区共同的正数。接下来先用式（17）消去工资；式（17）的完整推导见紧接着的下一节，不是额外假设。 令 z=2σ−1、b=(σ−1)t、s=(σ−1)/z。式（17）解出："
+        },
+        {
+          "latex": "K^{1-\\sigma}w_n^{1-\\sigma}H_n^{-b}L_n^b=\\sum_i\\frac1{\\sigma F}\\left(\\frac\\sigma{\\sigma-1}d_{ni}\\right)^{1-\\sigma}L_iA_i^{\\sigma-1}w_i^{1-\\sigma}.",
+          "reason": "把价格关系两边取 1−σ 次方，再把它与式（8）相等："
+        },
+        {
+          "latex": "A_n^{-s(\\sigma-1)}L_n^{b-b(\\sigma-1)/z}H_n^{-b+b(\\sigma-1)/z}=A_n^{-(\\sigma-1)^2/z}L_n^{\\sigma b/z}H_n^{-\\sigma b/z}.",
+          "reason": "代入工资表达式。左右共同的 ξ^((σ−1)/z) 抵消，左边各变量的幂变成："
+        },
+        {
+          "latex": "L_i^{1-b(\\sigma-1)/z}A_i^{(\\sigma-1)-s(\\sigma-1)}H_i^{b(\\sigma-1)/z}=L_i^{1-(\\sigma-1)^2t/z}A_i^{\\sigma(\\sigma-1)/z}H_i^{(\\sigma-1)^2t/z}.",
+          "reason": "右边各变量的幂变成："
+        },
+        {
+          "latex": "\\frac{\\sigma b}{z}=\\tilde\\sigma\\gamma_1,\\qquad1-\\frac{(\\sigma-1)^2t}{z}=\\tilde\\sigma\\gamma_2.",
+          "reason": "人口指数的两个对应关系为： 把左边常数 K^(1−σ) 移到右边，定义 W̄=1/K，就得到原文的式（16）。W̄ 的水平还须满足 Σ_nL_n=L̄。此处只是代数约化，没有计算出数值人口，也没有自行证明不动点定理。存在唯一性引用原文讨论，不能把“整理出式（16）”当成唯一性证明。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "把左边常数 K^(1−σ) 移到右边，定义 W̄=1/K，就得到原文的式（16）。W̄ 的水平还须满足 Σ_nL_n=L̄。此处只是代数约化，没有计算出数值人口，也没有自行证明不动点定理。存在唯一性引用原文讨论，不能把“整理出式（16）”当成唯一性证明。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(17)",
+      "title": "对称贸易成本如何推出工资关系",
+      "page": 17,
+      "original_latex": "w_n^{1-2\\sigma}A_n^{\\sigma-1}L_n^{(\\sigma-1)(1-\\alpha)/\\alpha}H_n^{-(\\sigma-1)(1-\\alpha)/\\alpha}=\\xi.",
+      "starting_point": "补出原文略去的一段对称性论证。定义 f_i=L_iA_i^(σ−1)w_i^(1−σ)、D_n=Σ_kd_nk^(1−σ)f_k、Y_n=w_nL_n。式（9）成为 π_ni=d_ni^(1−σ)f_i/D_n。 商品市场出清是 Y_i=Σ_nπ_niY_n。若贸易成本对称且所有地区连通，则 Y_i=c f_iD_i 满足：",
+      "lines": [
+        {
+          "latex": "\\sum_n\\pi_{ni}Y_n=\\sum_n\\frac{d_{ni}^{1-\\sigma}f_i}{D_n}cf_nD_n=cf_i\\sum_nd_{in}^{1-\\sigma}f_n=cf_iD_i=Y_i.",
+          "reason": "补出原文略去的一段对称性论证。定义 f_i=L_iA_i^(σ−1)w_i^(1−σ)、D_n=Σ_kd_nk^(1−σ)f_k、Y_n=w_nL_n。式（9）成为 π_ni=d_ni^(1−σ)f_i/D_n。 商品市场出清是 Y_i=Σ_nπ_niY_n。若贸易成本对称且所有地区连通，则 Y_i=c f_iD_i 满足："
+        },
+        {
+          "latex": "w_iL_i=cL_iA_i^{\\sigma-1}w_i^{1-\\sigma}D_i\\ \\Longrightarrow\\ w_i^\\sigma=cA_i^{\\sigma-1}D_i.",
+          "reason": "有限贸易成本下贸易份额矩阵为正；其正的不变收入向量在给定总量后唯一，因此均衡收入必有这个比例形式。这里明确使用了对称性和连通性。 消去 Y_i 和 f_i 中的 L_i，并整理工资幂："
+        },
+        {
+          "latex": "P_i^{1-\\sigma}=K^{1-\\sigma}w_i^{1-\\sigma}L_i^bH_i^{-b},\\qquad b=(\\sigma-1)(1-\\alpha)/\\alpha.",
+          "reason": "式（8）说明 D_i 与 P_i^(1−σ) 成共同常数比例；上节的价格关系又给出："
+        },
+        {
+          "latex": "w_i^\\sigma=c_1A_i^{\\sigma-1}w_i^{1-\\sigma}L_i^bH_i^{-b}\\ \\Longrightarrow\\ w_i^{2\\sigma-1}=c_1A_i^{\\sigma-1}L_i^bH_i^{-b}.",
+          "reason": "将两者代入并把共同常数合并为 c₁： 最后把工资移到左侧，记 ξ=1/c₁，即得式（17）。工资的共同尺度需要一个计价单位来确定，不能把 ξ 当成某地区新增的经济基本面。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "最后把工资移到左侧，记 ξ=1/c₁，即得式（17）。工资的共同尺度需要一个计价单位来确定，不能把 ξ 当成某地区新增的经济基本面。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(18)",
+      "title": "收入—支出平衡如何改写成变化率",
+      "page": 20,
+      "original_latex": "\\hat w_i\\hat\\lambda_i(w_i\\lambda_i)=\\sum_n\\hat\\pi_{ni}\\hat w_n\\hat\\lambda_n\\pi_{ni}(w_n\\lambda_n).",
+      "starting_point": "这里带帽变量表示新值/旧值，例如 ŵ_i=w′_i/w_i，不是百分比变化；人口总量保持不变。原均衡条件为：",
+      "lines": [
+        {
+          "latex": "w_iL_i=\\sum_n\\pi_{ni}w_nL_n.",
+          "reason": "这里带帽变量表示新值/旧值，例如 ŵ_i=w′_i/w_i，不是百分比变化；人口总量保持不变。原均衡条件为："
+        },
+        {
+          "latex": "w'_iL'_i=\\sum_n\\pi'_{ni}w'_nL'_n.",
+          "reason": "新均衡也必须成立： 分别用 w′=ŵw、L′=L̄λ′=L̄λ̂λ、π′=π̂π 替换，两边除以固定的 L̄，逐项得到原式。变化率方程并没有绕开市场出清。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "分别用 w′=ŵw、L′=L̄λ′=L̄λ̂λ、π′=π̂π 替换，两边除以固定的 L̄，逐项得到原式。变化率方程并没有绕开市场出清。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(19)",
+      "title": "贸易份额的变化如何计算",
+      "page": 20,
+      "original_latex": "\\hat\\pi_{ni}\\pi_{ni}=\\frac{(\\hat d_{ni}\\hat w_i)^{1-\\sigma}\\hat L_i\\pi_{ni}}{\\sum_k(\\hat d_{nk}\\hat w_k)^{1-\\sigma}\\hat L_k\\pi_{nk}}.",
+      "starting_point": "保持 A_i 不变，新贸易份额为：",
+      "lines": [
+        {
+          "latex": "\\pi'_{ni}=\\frac{L'_i(d'_{ni}w'_i/A_i)^{1-\\sigma}}{\\sum_kL'_k(d'_{nk}w'_k/A_k)^{1-\\sigma}}.",
+          "reason": "保持 A_i 不变，新贸易份额为："
+        },
+        {
+          "latex": "\\pi'_{ni}=\\frac{\\hat L_i(\\hat d_{ni}\\hat w_i)^{1-\\sigma}\\pi_{ni}D_n}{\\sum_k\\hat L_k(\\hat d_{nk}\\hat w_k)^{1-\\sigma}\\pi_{nk}D_n}.",
+          "reason": "将新值拆成旧值乘变化率。定义旧分母 D_n=Σ_kL_k(d_nkw_k/A_k)^(1−σ)，则旧分子为 π_niD_n： 约去 D_n，左边写为 π̂_niπ_ni 即得到式（19）。若生产率也改变，则必须把 Â_i 加进成本变化项；原式不覆盖这个额外变化。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "约去 D_n，左边写为 π̂_niπ_ni 即得到式（19）。若生产率也改变，则必须把 Â_i 加进成本变化项；原式不覆盖这个额外变化。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(20)",
+      "title": "人口份额变化率从哪里来",
+      "page": 20,
+      "original_latex": "\\hat\\lambda_n\\lambda_n=\\frac{\\hat\\pi_{nn}^{-\\alpha/[\\sigma(1-\\alpha)-1]}\\lambda_n}{\\sum_k\\hat\\pi_{kk}^{-\\alpha/[\\sigma(1-\\alpha)-1]}\\lambda_k}.",
+      "starting_point": "保持 A、H、α、σ 不变。式（15）的未归一化人口权重为 Z_n^(1/g)。当 π_nn 变成 π′_nn 时，该权重变化倍数为：",
+      "lines": [
+        {
+          "latex": "\\left[(\\pi'_{nn}/\\pi_{nn})^{-\\alpha/(\\sigma-1)}\\right]^{1/g}=\\hat\\pi_{nn}^{-\\alpha/[\\sigma(1-\\alpha)-1]}\\equiv R_n.",
+          "reason": "保持 A、H、α、σ 不变。式（15）的未归一化人口权重为 Z_n^(1/g)。当 π_nn 变成 π′_nn 时，该权重变化倍数为："
+        },
+        {
+          "latex": "\\lambda'_n=\\frac{R_n\\lambda_n}{\\sum_kR_k\\lambda_k}.",
+          "reason": "新权重等于旧权重乘 R_n。把旧权重先除以其总和就是 λ_n，因此新份额为： 左边写成 λ̂_nλ_n 得到原式。分母是保证人口总量不变的重新归一化，不能省略。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "左边写成 λ̂_nλ_n 得到原式。分母是保证人口总量不变的重新归一化，不能省略。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(21)",
+      "title": "如何从福利水平推导福利变化",
+      "page": 20,
+      "original_latex": "\\frac{\\bar V^1}{\\bar V^0}=\\left(\\frac{\\pi_{nn}^0}{\\pi_{nn}^1}\\right)^{\\alpha/(\\sigma-1)}\\left(\\frac{\\lambda_n^0}{\\lambda_n^1}\\right)^{[\\sigma(1-\\alpha)-1]/(\\sigma-1)}.",
+      "starting_point": "把式（14）写为 V_n=Z_n/(DL_n^g)。取新旧均衡之比，A、H 和共同技术参数未变，相关项消掉：",
+      "lines": [
+        {
+          "latex": "\\frac{V_n^1}{V_n^0}=\\left(\\frac{\\pi_{nn}^1}{\\pi_{nn}^0}\\right)^{-\\alpha/(\\sigma-1)}\\left(\\frac{L_n^1}{L_n^0}\\right)^{-g}.",
+          "reason": "把式（14）写为 V_n=Z_n/(DL_n^g)。取新旧均衡之比，A、H 和共同技术参数未变，相关项消掉： 由于总人口固定，L_n¹/L_n⁰=λ_n¹/λ_n⁰。将负指数改成倒数正指数即得原式。若福利比值是1.02，福利增长率才是2%，不是102%。国内自由迁移使不同地区用该式算出的共同福利变化应一致；两国不自由迁移时须在各国内分别检查。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "由于总人口固定，L_n¹/L_n⁰=λ_n¹/λ_n⁰。将负指数改成倒数正指数即得原式。若福利比值是1.02，福利增长率才是2%，不是102%。国内自由迁移使不同地区用该式算出的共同福利变化应一致；两国不自由迁移时须在各国内分别检查。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(22)",
+      "title": "从生产函数与成本最小化得到单位成本",
+      "page": 26,
+      "original_latex": "1=\\frac1{A_i}w_i^\\alpha q_i^{1-\\alpha},\\qquad0<\\alpha<1.",
+      "starting_point": "原文以单位成本表述技术。与其精确对应的一种归一化Cobb–Douglas原始生产函数是：",
+      "lines": [
+        {
+          "latex": "Y_i=A_i\\left(\\frac{\\ell_i}\\alpha\\right)^\\alpha\\left(\\frac{h_{Mi}}{1-\\alpha}\\right)^{1-\\alpha}.",
+          "reason": "原文以单位成本表述技术。与其精确对应的一种归一化Cobb–Douglas原始生产函数是："
+        },
+        {
+          "latex": "\\frac{w_i}{q_i}=\\frac{\\alpha}{1-\\alpha}\\frac{h_{Mi}}{\\ell_i}\\ \\Longrightarrow\\ w_i\\ell_i=\\alpha C_i,\\quad q_ih_{Mi}=(1-\\alpha)C_i,",
+          "reason": "这里 ℓ_i 为企业用工，h_Mi 为商业建筑投入；这是还原原文单位成本所用的归一化形式，不是声称原文另列了此生产函数。若改用未归一化形式，必须把份额常数吸收入 A，不能漏掉。 最小化 w_iℓ_i+q_ih_Mi 使产量达到 Y_i。两个边际条件相除："
+        },
+        {
+          "latex": "Y_i=A_i\\left(\\frac{C_i}{w_i}\\right)^\\alpha\\left(\\frac{C_i}{q_i}\\right)^{1-\\alpha}=\\frac{A_iC_i}{w_i^\\alpha q_i^{1-\\alpha}}.",
+          "reason": "其中 C_i 是该企业总成本。代入生产函数： 因此单位成本 C_i/Y_i=w_i^αq_i^(1−α)/A_i。完全竞争且有正产出时价格等于单位成本；商品价格为1，得到式（22）。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "因此单位成本 C_i/Y_i=w_i^αq_i^(1−α)/A_i。完全竞争且有正产出时价格等于单位成本；商品价格为1，得到式（22）。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(23)",
+      "title": "周边就业如何进入生产率",
+      "page": 26,
+      "original_latex": "A_i=a_i\\Upsilon_i^\\mu,\\qquad\\Upsilon_i=\\sum_{s=1}^S e^{-\\delta\\tau_{is}}\\frac{L_{Ms}}{K_s}.",
+      "starting_point": "这是生产外部性的设定，不是利润最大化的推论。分三步计算：先用 L_Ms/K_s 算每个街区就业密度；再乘时间距离权重 exp(−δτ_is)；最后把所有街区加总，得到工作区 i 的生产外部性指数 Υ_i。 以外生基本面 a_i 为基础，乘上 Υ_i^μ 得到总生产率。取对数可看出 μ 的含义：",
+      "lines": [
+        {
+          "latex": "\\ln A_i=\\ln a_i+\\mu\\ln\\Upsilon_i\\ \\Longrightarrow\\ \\frac{\\partial\\ln A_i}{\\partial\\ln\\Upsilon_i}=\\mu.",
+          "reason": "这是生产外部性的设定，不是利润最大化的推论。分三步计算：先用 L_Ms/K_s 算每个街区就业密度；再乘时间距离权重 exp(−δτ_is)；最后把所有街区加总，得到工作区 i 的生产外部性指数 Υ_i。 以外生基本面 a_i 为基础，乘上 Υ_i^μ 得到总生产率。取对数可看出 μ 的含义： δ 控制空间衰减速度，μ 控制生产率对外部性的弹性。企业决策时通常把区域外部性当作给定，整个均衡中它又随就业分布更新。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "δ 控制空间衰减速度，μ 控制生产率对外部性的弹性。企业决策时通常把区域外部性当作给定，整个均衡中它又随就业分布更新。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(24)",
+      "title": "从消费优化得到居住—工作组合效用",
+      "page": 27,
+      "original_latex": "u_{nio}=\\frac{z_{nio}B_nw_i}{\\kappa_{ni}Q_n^{1-\\beta}},\\qquad\\kappa_{ni}=e^{\\kappa\\tau_{ni}}.",
+      "starting_point": "给定居住 n、工作 i，使用与原文间接效用一致的归一化直接偏好：",
+      "lines": [
+        {
+          "latex": "u_{nio}=\\frac{z_{nio}B_n}{\\kappa_{ni}}\\left(\\frac{c}{\\beta}\\right)^\\beta\\left(\\frac h{1-\\beta}\\right)^{1-\\beta},\\quad c+Q_nh=w_i.",
+          "reason": "给定居住 n、工作 i，使用与原文间接效用一致的归一化直接偏好："
+        },
+        {
+          "latex": "\\frac\\beta c=t,\\qquad\\frac{1-\\beta}h=tQ_n\\ \\Longrightarrow\\ c=\\beta w_i,\\quad h=\\frac{(1-\\beta)w_i}{Q_n}.",
+          "reason": "其中 c 为同质商品，价格为1；h 为住宅建筑面积。z、B、κ 在条件消费选择中为乘法常数，不改变支出份额。对数一阶条件为："
+        },
+        {
+          "latex": "u_{nio}=\\frac{z_{nio}B_n}{\\kappa_{ni}}w_i^\\beta(w_i/Q_n)^{1-\\beta}=\\frac{z_{nio}B_nw_i}{\\kappa_{ni}Q_n^{1-\\beta}}.",
+          "reason": "代回直接效用： 这里通勤成本作为效用折损，而不是默认从工资收入中扣钱；这对式（30）的收入计算很重要。不要再套用地区模型的土地收入返还。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "这里通勤成本作为效用折损，而不是默认从工资收入中扣钱；这对式（30）的收入计算很重要。不要再套用地区模型的土地收入返还。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(25)",
+      "title": "周边居住密度如何进入便利性",
+      "page": 27,
+      "original_latex": "B_n=b_n\\Omega_n^\\eta,\\qquad\\Omega_n=\\sum_{r=1}^S e^{-\\rho\\tau_{nr}}\\frac{L_{Rr}}{K_r}.",
+      "starting_point": "Ω 表示原文的居住外部性聚合指标。计算步骤为：居民数除土地面积形成密度；乘时间距离衰减权重；求和；最后用 B_n=b_nΩ_n^η 与居住基本面 b_n 合并。",
+      "lines": [
+        {
+          "latex": "\\ln B_n=\\ln b_n+\\eta\\ln\\Omega_n,\\qquad\\frac{\\partial\\ln B_n}{\\partial\\ln\\Omega_n}=\\eta.",
+          "reason": "Ω 表示原文的居住外部性聚合指标。计算步骤为：居民数除土地面积形成密度；乘时间距离衰减权重；求和；最后用 B_n=b_nΩ_n^η 与居住基本面 b_n 合并。 这是功能形式假设，不需要“求导证明”加总权重本身。ρ 在这里是居住外部性衰减参数，已经不是模型一CES的 ρ。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "这是功能形式假设，不需要“求导证明”加总权重本身。ρ 在这里是居住外部性衰减参数，已经不是模型一CES的 ρ。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(26)",
+      "title": "个体偏好的Fréchet分布",
+      "page": 27,
+      "original_latex": "F(z_{nio})=\\exp[-T_nE_i z_{nio}^{-\\epsilon}],\\qquad T_n,E_i>0,\\quad\\epsilon>1.",
+      "starting_point": "这是组合间独立的随机偏好假设。T_n 为居住地尺度，E_i 为工作地尺度，ε 控制离散程度。z>0。对累积分布求导得到密度：",
+      "lines": [
+        {
+          "latex": "f(z)=T_nE_i\\epsilon z^{-\\epsilon-1}\\exp[-T_nE_i z^{-\\epsilon}].",
+          "reason": "这是组合间独立的随机偏好假设。T_n 为居住地尺度，E_i 为工作地尺度，ε 控制离散程度。z>0。对累积分布求导得到密度： 因为 z 从0到∞时 F 从0到1，此密度积分为1；ε>1还保证下面的最大效用期望有限。尺度增大会提高该组合取得高效用的机会。该式本身不是选择概率；须把它与式（24）结合。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "因为 z 从0到∞时 F 从0到1，此密度积分为1；ε>1还保证下面的最大效用期望有限。尺度增大会提高该组合取得高效用的机会。该式本身不是选择概率；须把它与式（24）结合。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(27)",
+      "title": "从随机效用积分推出组合选择概率",
+      "page": 27,
+      "original_latex": "\\lambda_{ni}=\\frac{T_nE_i(\\kappa_{ni}Q_n^{1-\\beta})^{-\\epsilon}(B_nw_i)^\\epsilon}{\\sum_r\\sum_sT_rE_s(\\kappa_{rs}Q_r^{1-\\beta})^{-\\epsilon}(B_rw_s)^\\epsilon}\\equiv\\frac{\\Phi_{ni}}\\Phi.",
+      "starting_point": "先定义不含个体随机项的效用 a_ni=B_nw_i/(κ_niQ_n^(1−β))。则 u_ni=a_niz_ni。其累积分布是：",
+      "lines": [
+        {
+          "latex": "\\Pr(u_{ni}\\le u)=\\Pr(z_{ni}\\le u/a_{ni})=\\exp[-T_nE_ia_{ni}^\\epsilon u^{-\\epsilon}]=\\exp[-\\Phi_{ni}u^{-\\epsilon}].",
+          "reason": "先定义不含个体随机项的效用 a_ni=B_nw_i/(κ_niQ_n^(1−β))。则 u_ni=a_niz_ni。其累积分布是："
+        },
+        {
+          "latex": "\\Pr(ni\\text{ 最优})=\\int_0^\\infty\\epsilon\\Phi_{ni}u^{-\\epsilon-1}e^{-\\Phi_{ni}u^{-\\epsilon}}\\prod_{(r,s)\\ne(n,i)}e^{-\\Phi_{rs}u^{-\\epsilon}}du.",
+          "reason": "组合 ni 最优，意味着它的效用是某个 u，同时其余所有组合效用均不超过 u。独立性允许把其他组合的分布相乘："
+        },
+        {
+          "latex": "\\lambda_{ni}=\\int_0^\\infty\\epsilon\\Phi_{ni}u^{-\\epsilon-1}e^{-\\Phi u^{-\\epsilon}}du.",
+          "reason": "合并指数，令 Φ=Σ_rΣ_sΦ_rs："
+        },
+        {
+          "latex": "\\lambda_{ni}=\\frac{\\Phi_{ni}}\\Phi\\int_0^\\infty e^{-t}dt=\\frac{\\Phi_{ni}}\\Phi.",
+          "reason": "作变量替换 t=Φu^(−ε)，则 dt=−εΦu^(−ε−1)du；u 从0到∞对应 t 从∞到0： 因此，概率不是凭直觉对效用做归一化，而是由Fréchet分布和独立性严格推出；连续分布保证并列最优的概率为零。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "因此，概率不是凭直觉对效用做归一化，而是由Fréchet分布和独立性严格推出；连续分布保证并列最优的概率为零。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(28)",
+      "title": "从最大效用分布求期望与城市进入条件",
+      "page": 28,
+      "original_latex": "\\mathbb E[u]=\\gamma\\left[\\sum_r\\sum_sT_rE_s(\\kappa_{rs}Q_r^{1-\\beta})^{-\\epsilon}(B_rw_s)^\\epsilon\\right]^{1/\\epsilon}=\\bar U,\\qquad\\gamma=\\Gamma\\!\\left(\\frac{\\epsilon-1}\\epsilon\\right).",
+      "starting_point": "进入城市后选择最高效用，因此应求最大值，而不是按组合概率直接平均未选择效用。记 u*=max_ni u_ni，独立性给出：",
+      "lines": [
+        {
+          "latex": "\\Pr(u^*\\le u)=\\prod_{n,i}\\Pr(u_{ni}\\le u)=e^{-\\Phi u^{-\\epsilon}}.",
+          "reason": "进入城市后选择最高效用，因此应求最大值，而不是按组合概率直接平均未选择效用。记 u*=max_ni u_ni，独立性给出："
+        },
+        {
+          "latex": "\\mathbb E[u^*]=\\int_0^\\infty u\\,\\epsilon\\Phi u^{-\\epsilon-1}e^{-\\Phi u^{-\\epsilon}}du.",
+          "reason": "求导得到最大效用的密度 εΦu^(−ε−1)exp(−Φu^(−ε))。其期望为："
+        },
+        {
+          "latex": "\\mathbb E[u^*]=\\Phi^{1/\\epsilon}\\int_0^\\infty t^{-1/\\epsilon}e^{-t}dt=\\Phi^{1/\\epsilon}\\Gamma(1-1/\\epsilon).",
+          "reason": "同样令 t=Φu^(−ε)，则 u=(Φ/t)^(1/ε)，化为： Gamma函数定义为 Γ(a)=∫₀∞t^(a−1)e^(−t)dt，所以最后一步要求 ε>1。居民先决定是否进入城市，再观察个人偏好；开放城市的进入条件令这一事前期望等于外部保留效用 Ū。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "Gamma函数定义为 Γ(a)=∫₀∞t^(a−1)e^(−t)dt，所以最后一步要求 ε>1。居民先决定是否进入城市，再观察个人偏好；开放城市的进入条件令这一事前期望等于外部保留效用 Ū。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(29)",
+      "title": "从联合选择概率推出条件通勤和就业",
+      "page": 28,
+      "original_latex": "L_{Mi}=\\sum_{n=1}^S\\lambda_{ni\\mid n}L_{Rn},\\qquad\\lambda_{ni\\mid n}=\\frac{E_i(w_i/\\kappa_{ni})^\\epsilon}{\\sum_sE_s(w_s/\\kappa_{ns})^\\epsilon}.",
+      "starting_point": "先从条件概率定义出发，住在 n 的概率是 Σ_sλ_ns：",
+      "lines": [
+        {
+          "latex": "\\lambda_{ni\\mid n}=\\frac{\\lambda_{ni}}{\\sum_s\\lambda_{ns}}=\\frac{\\Phi_{ni}}{\\sum_s\\Phi_{ns}}.",
+          "reason": "先从条件概率定义出发，住在 n 的概率是 Σ_sλ_ns："
+        },
+        {
+          "latex": "\\lambda_{ni\\mid n}=\\frac{E_iw_i^\\epsilon\\kappa_{ni}^{-\\epsilon}}{\\sum_sE_sw_s^\\epsilon\\kappa_{ns}^{-\\epsilon}}.",
+          "reason": "把 Φ_ni 展开。固定居住地 n 后，T_n、B_n^ε 和 Q_n^(−ε(1−β)) 在分子分母完全相同，消去："
+        },
+        {
+          "latex": "L_{Rn}=L\\sum_i\\lambda_{ni},\\qquad L_{Mi}=L\\sum_n\\lambda_{ni},\\qquad\\sum_nL_{Rn}=\\sum_iL_{Mi}=L.",
+          "reason": "住在 n 的人数为 L_Rn，其中去 i 工作的数量为 λ_ni|n L_Rn；对所有居住地加总，就得到工作地 i 的人数。等价的边际人口关系是： 原文紧随式（29）的文字中人口求和下标排印有混淆；这里按联合概率的边际化明确写出。不是让工作地人数与本地居民人数逐区相等。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "原文紧随式（29）的文字中人口求和下标排印有混淆；这里按联合概率的边际化明确写出。不是让工作地人数与本地居民人数逐区相等。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(30)",
+      "title": "为什么居住地收入不等于本地工资",
+      "page": 28,
+      "original_latex": "\\bar v_n=\\sum_{i\\in N}\\lambda_{ni\\mid n}w_i.",
+      "starting_point": "居住在 n 的人按不同概率到不同地方工作，其工资取决于工作地 i。条件期望的定义是“每种结果×发生概率，再加总”：",
+      "lines": [
+        {
+          "latex": "\\mathbb E[w_i\\mid n]=w_1\\Pr(i=1\\mid n)+w_2\\Pr(i=2\\mid n)+\\cdots.",
+          "reason": "居住在 n 的人按不同概率到不同地方工作，其工资取决于工作地 i。条件期望的定义是“每种结果×发生概率，再加总”："
+        },
+        {
+          "latex": "\\sum_n\\bar v_nL_{Rn}=\\sum_n\\sum_i\\lambda_{ni\\mid n}L_{Rn}w_i=\\sum_iw_iL_{Mi}.",
+          "reason": "将概率写成式（29）的 λ_ni|n 就得到式（30）。也可用总量核对： 城市居民的总工资必须等于城市各工作地支付的总工资。此处κ是效用通勤成本，故不能自行把工资改为 w_i/κ_ni 当作货币收入。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "城市居民的总工资必须等于城市各工作地支付的总工资。此处κ是效用通勤成本，故不能自行把工资改为 w_i/κ_ni 当作货币收入。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(31)",
+      "title": "从企业总销量推出离岸价条件",
+      "page": 30,
+      "original_latex": "\\left(\\frac\\sigma{\\sigma-1}\\frac{w_i}{A_i}\\right)^\\sigma=\\frac1{\\bar x_i}\\sum_n(w_nL_n)P_n^{\\sigma-1}d_{ni}^{1-\\sigma}.",
+      "starting_point": "由式（1）与式（11），n 地商品总支出是 w_nL_n，商品组合总量为 w_nL_n/P_n。CES需求给出对 i 地某一品种的到岸消费量：",
+      "lines": [
+        {
+          "latex": "q_{ni}=\\frac{w_nL_n}{P_n}\\left(\\frac{p_id_{ni}}{P_n}\\right)^{-\\sigma}=(w_nL_n)P_n^{\\sigma-1}p_i^{-\\sigma}d_{ni}^{-\\sigma}.",
+          "reason": "由式（1）与式（11），n 地商品总支出是 w_nL_n，商品组合总量为 w_nL_n/P_n。CES需求给出对 i 地某一品种的到岸消费量："
+        },
+        {
+          "latex": "\\bar x_i=\\sum_nd_{ni}q_{ni}=p_i^{-\\sigma}\\sum_n(w_nL_n)P_n^{\\sigma-1}d_{ni}^{1-\\sigma}.",
+          "reason": "工厂为了供给 q_ni 须生产 d_niq_ni，因此总产量： 两边乘 p_i^σ，再除以 x̄_i，得到 p_i^σ=Σ_n(...)/x̄_i。将式（4）的离岸价 p_i=σw_i/[(σ−1)A_i] 代入即得原式。运输损耗带来的额外 d_ni 是指数从 −σ 变为 1−σ 的关键。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "两边乘 p_i^σ，再除以 x̄_i，得到 p_i^σ=Σ_n(...)/x̄_i。将式（4）的离岸价 p_i=σw_i/[(σ−1)A_i] 代入即得原式。运输损耗带来的额外 d_ni 是指数从 −σ 变为 1−σ 的关键。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(32)",
+      "title": "企业市场准入怎样进入工资",
+      "page": 30,
+      "original_latex": "w_i=\\xi A_i^{(\\sigma-1)/\\sigma}(FMA_i)^{1/\\sigma},\\qquad FMA_i=\\sum_n(w_nL_n)P_n^{\\sigma-1}d_{ni}^{1-\\sigma}.",
+      "starting_point": "把式（31）的求和记为 FMA_i，再代入式（5）的 x̄_i=A_i(σ−1)F：",
+      "lines": [
+        {
+          "latex": "\\left(\\frac\\sigma{\\sigma-1}\\right)^\\sigma\\frac{w_i^\\sigma}{A_i^\\sigma}=\\frac{FMA_i}{A_i(\\sigma-1)F}.",
+          "reason": "把式（31）的求和记为 FMA_i，再代入式（5）的 x̄_i=A_i(σ−1)F："
+        },
+        {
+          "latex": "w_i^\\sigma=\\left(\\frac{\\sigma-1}\\sigma\\right)^\\sigma\\frac{A_i^{\\sigma-1}FMA_i}{(\\sigma-1)F}.",
+          "reason": "两边乘 A_i^σ[(σ−1)/σ]^σ："
+        },
+        {
+          "latex": "w_i=\\frac{\\sigma-1}\\sigma[(\\sigma-1)F]^{-1/\\sigma}A_i^{(\\sigma-1)/\\sigma}FMA_i^{1/\\sigma}.",
+          "reason": "取 σ 次方根： 因此 ξ=[F(σ−1)]^(−1/σ)(σ−1)/σ。注意这个 ξ 是本式的技术常数，与式（17）的工资归一化常数不是同一个对象，尽管原文使用同一字母。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "因此 ξ=[F(σ−1)]^(−1/σ)(σ−1)/σ。注意这个 ξ 是本式的技术常数，与式（17）的工资归一化常数不是同一个对象，尽管原文使用同一字母。",
+      "symbols": [],
+      "gaps": []
+    },
+    {
+      "label": "(33)",
+      "title": "消费者市场准入怎样进入生活成本",
+      "page": 30,
+      "original_latex": "P_n=(CMA_n)^{1/(1-\\sigma)},\\qquad CMA_n=\\sum_iM_i(p_id_{ni})^{1-\\sigma}.",
+      "starting_point": "回到式（2）的价格指数，利用同一产地品种价格相同且 p_ni=p_id_ni：",
+      "lines": [
+        {
+          "latex": "P_n^{1-\\sigma}=\\sum_i\\int_0^{M_i}(p_id_{ni})^{1-\\sigma}dj=\\sum_iM_i(p_id_{ni})^{1-\\sigma}.",
+          "reason": "回到式（2）的价格指数，利用同一产地品种价格相同且 p_ni=p_id_ni： 把右侧定义为 CMA_n，再取 1/(1−σ) 次方，得到原式。这一步是定义一个有经济意义的汇总指标，不是额外添加模型方程。因为 σ>1，1/(1−σ)<0，所以消费者市场准入越高，商品价格指数越低。"
+        }
+      ],
+      "conditions": [
+        "本式使用的取值范围、正值和给定量条件见起点与逐行说明；符号含义仅限所属模型。"
+      ],
+      "economic_explanation": "把右侧定义为 CMA_n，再取 1/(1−σ) 次方，得到原式。这一步是定义一个有经济意义的汇总指标，不是额外添加模型方程。因为 σ>1，1/(1−σ)<0，所以消费者市场准入越高，商品价格指数越低。",
+      "symbols": [],
+      "gaps": []
+    }
+  ]
+}

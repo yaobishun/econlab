@@ -802,14 +802,14 @@ def conclusion_check(spec: dict, data: dict, deadline: float = 60) -> dict:
                     raise ValueError(f'mask {mask_expr!r} shape {mask.shape} cannot broadcast '
                                      f'to value shape {values.shape}') from None
                 values = values[selected]
-            size = row['size'] = values.size
+            size = row['size'] = int(values.size)
             if not np.isfinite(values).all():
                 raise ValueError('non-finite value among selected elements')
             if size:
                 compare, sign = _CLAIM_TESTS[claim['expect']]
                 # Values are finite float64, even when a JSON integer tolerance exceeds their range.
                 tolerance = min(claim.get('tolerance', 0), float(np.finfo(float).max))
-                satisfied = np.count_nonzero(compare(values, sign * float(tolerance)))
+                satisfied = int(np.count_nonzero(compare(values, sign * float(tolerance))))
                 share = satisfied / size
                 passed = satisfied == size if claim['reduce'] == 'all' else share >= claim['min_share']
                 row.update(satisfied=satisfied, share=share, min=float(values.min()),

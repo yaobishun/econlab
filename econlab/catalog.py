@@ -11,7 +11,7 @@ import fitz
 import store
 
 METHOD_FIELDS=('problem','assumptions','mechanisms','equations','steps','data_requirements','scope','inputs','outputs','limitations','rationale')
-CARD_FIELDS=('research_question','method','assumptions','mechanisms','equations','steps','data_requirements','scope','findings','limitations','rationale','model_sources')
+CARD_FIELDS=('research_question','method','assumptions','mechanisms','equations','steps','data_requirements','scope','findings','limitations','rationale','model_sources','data_sources','data_usage')
 ROLES={'original','appendix','data','code','reference','derivation','other'}
 APPENDIX_NAME=re.compile(r'append|supplement|online[ _-]?material|附录|补充材料',re.I)
 
@@ -78,6 +78,8 @@ def init():
     evaluation.init()
     import result_study
     result_study.init()
+    import paper_workspace
+    paper_workspace.init()
 
 
 def clean(value):return re.sub(r'\s+',' ',value or '').strip()
@@ -164,6 +166,8 @@ def add_asset(paper_id,name,content,role='other'):
     name=Path(name.replace('\\','/')).name
     if not name or len(name)>250:raise ValueError('Invalid filename')
     digest=hashlib.sha256(content).hexdigest();suffix=Path(name).suffix.lower()
+    if role=='appendix' and suffix!='.pdf':
+        raise ValueError('附录需要 PDF 文件。MAT、CSV 等数据请选择“输入数据”，PY、M 文件请选择“代码”。')
     if suffix not in {'.pdf','.txt','.md','.py','.m','.json','.csv','.mat','.zip','.rar','.r','.do','.ipynb','.yaml','.yml','.toml','.ini','.lock','.dta','.xlsx','.npy','.npz','.pkl','.pickle','.rda','.rdata','.rds','.parquet','.gz','.tgz','.tar'}:raise ValueError('Unsupported attachment format')
     relative='files/'+digest+suffix;path=store.file_path(relative)
     text=''
@@ -217,7 +221,6 @@ def import_paper(name,content):
         c.execute('UPDATE papers SET original_asset=? WHERE id=?',(original['id'],identifier))
         value['original_asset']=original['id']
         c.execute("UPDATE revisions SET after_data=? WHERE entity_type='paper' AND entity_id=? AND revision=1",(store.encode(value),identifier))
-    ensure_placeholder(identifier)
     return get('paper',identifier),False
 
 

@@ -10,10 +10,14 @@ from provider_bridge import bridge
 
 @asynccontextmanager
 async def lifespan(app):
-    catalog.init();engine.recover()
+    catalog.init()
+    import process_analysis
+    process_analysis.init()
+    if store.get_setting('process_framework',None) is None:store.set_setting('process_framework','on')
+    engine.recover()
     yield
     bridge.close()
-app=FastAPI(title='EconLab 三库研究工作台',lifespan=lifespan)
+app=FastAPI(title='EconLab 经济学复现工作台',lifespan=lifespan)
 
 LOCAL_HOSTS=('127.0.0.1','localhost','testserver','[::1]')
 # Extra hostnames for a deployment behind an authenticating reverse proxy,
@@ -39,10 +43,43 @@ async def unavailable(request,error):return JSONResponse({'detail':str(error)},5
 
 @app.get('/api/bootstrap')
 def bootstrap():return {'version':store.VERSION,'data_path':str(store.DATA),'stats':catalog.stats(),'provider':'codex','ocr':False,'model':store.get_setting('model'),'reproduction_mode':store.get_setting('reproduction_mode','automatic'),**{k:store.get_setting(k,'on') for k in GATE_SETTINGS}}
+
+@app.get('/api/papers/{pid}/profile')
+def paper_profile(pid:str):
+    import paper_workspace
+    return paper_workspace.profile(pid)
+
+@app.put('/api/papers/{pid}/profile')
+def paper_profile_save(pid:str,body:dict):
+    import paper_workspace
+    if set(body)-{'document','revision'}:raise ValueError('Unknown profile option')
+    return paper_workspace.save_profile(pid,body.get('document',{}),body.get('revision'))
+
+@app.get('/api/papers/{pid}/activity')
+def paper_activity(pid:str):
+    import paper_workspace
+    return paper_workspace.activity(pid)
+
+@app.post('/api/papers/{pid}/process/run')
+def paper_process(pid:str):
+    import paper_workspace
+    catalog.get('paper',pid)
+    return engine.submit('reproduction',pid,paper_workspace.process_job)
+
 @app.get('/api/connection')
 def connection():return bridge.status()
 @app.get('/api/models')
 def models():return bridge.models()
+
+@app.get('/api/scoring-standards')
+def scoring_standards():
+    import repair_policy
+    return repair_policy.standards()
+
+@app.put('/api/repair-policy')
+def repair_policy_save(body:dict):
+    import repair_policy
+    return repair_policy.save(body)
 @app.post('/api/connection/test')
 def test_connection():return bridge.test_connection()
 @app.post('/api/login')
@@ -71,7 +108,7 @@ def settings(body:dict):
 @app.get('/api/papers')
 def papers(q:str=''):return catalog.listing('paper',q)
 @app.post('/api/papers')
-async def import_paper(file:UploadFile=File(...),analyze:bool=Form(True),complete:bool=Form(True)):
+async def import_paper(file:UploadFile=File(...),analyze:bool=Form(True),complete:bool=Form(False)):
     data=await file.read(store.MAX_FILE+1);paper,duplicate=await asyncio.to_thread(catalog.import_paper,file.filename or '',data)
     job=engine.submit('analysis',paper['id'],engine.import_workflow,False,complete) if analyze and not duplicate else None
     return {'paper':paper,'duplicate':duplicate,'job':job}
@@ -87,9 +124,40 @@ async def asset_upload(pid:str,file:UploadFile|None=File(None),files:list[Upload
         content=await item.read(store.MAX_FILE+1)
         if len(content)>store.MAX_FILE:raise ValueError('Single file exceeds 50 MB')
         payloads.append((item.filename or '',content))
+    if role=='appendix' and any(Path(name).suffix.lower()!='.pdf' for name,_ in payloads):
+        raise ValueError('附录需要 PDF；MAT、CSV 等请选择输入数据')
     assets=[catalog.add_asset(pid,name,content,role) for name,content in payloads]
-    job=engine.submit('attachment_sync',pid,engine.attachment_workflow,[a['name'] for a in assets])
-    return {'asset':assets[0],'assets':assets,'job':job}
+    return {'asset':assets[0],'assets':assets,'job':None}
+
+@app.get('/api/research-projects')
+def research_projects_list():
+    import research_projects
+    return research_projects.listing()
+
+@app.get('/api/research-projects/candidates')
+def research_project_candidates():
+    import research_projects
+    return research_projects.candidates()
+
+@app.post('/api/research-projects')
+def research_project_create(body:dict):
+    import research_projects
+    return research_projects.create(body.get('paper_id',''),body.get('model_key',''),body.get('question',''),body.get('name',''),body.get('model_revision'))
+
+@app.get('/api/research-projects/{project_id}')
+def research_project_get(project_id:str):
+    import research_projects
+    return research_projects.get(project_id)
+
+@app.put('/api/research-projects/{project_id}')
+def research_project_save(project_id:str,body:dict):
+    import research_projects
+    return research_projects.save(project_id,body.get('document',{}),body.get('revision'))
+
+@app.get('/api/research-projects/{project_id}/export')
+def research_project_export(project_id:str):
+    import research_projects
+    return JSONResponse(research_projects.get(project_id),headers={'Content-Disposition':'attachment; filename="EconLab-project-'+project_id+'.json"'})
 @app.get('/api/assets/{aid}/file')
 def asset_file(aid:str):
     a=catalog.asset(aid);path=catalog.asset_path(aid)
@@ -113,7 +181,7 @@ def transcript(pid:str):
     execution=catalog.session('paper_agent',pid)
     return JSONResponse({'session':s,'messages':catalog.messages(s['id']),'agent_session':execution,'agent_messages':catalog.messages(execution['id'])},headers={'Content-Disposition':'attachment; filename="EconLab-conversation-'+pid+'.json"'})
 @app.post('/api/papers/{pid}/analyze')
-def analyze(pid:str,body:dict|None=None):return engine.submit('analysis',pid,engine.import_workflow,bool((body or {}).get('resume',False)),bool((body or {}).get('complete',True)))
+def analyze(pid:str,body:dict|None=None):return engine.submit('analysis',pid,engine.import_workflow,bool((body or {}).get('resume',False)),bool((body or {}).get('complete',False)))
 
 @app.get('/api/papers/{pid}/reproduction')
 def reproduction_state(pid:str):
@@ -172,7 +240,7 @@ def complete_materials(pid:str,body:dict|None=None):
     for key in ('refresh_search','retry_failed','repair'):
         if key in body and type(body[key]) is not bool:raise ValueError('Invalid workflow option')
     if body.get('phase','prepare') not in ('prepare','verify'):raise ValueError('Unknown workflow phase')
-    return engine.submit('reproduction',pid,reproduction.complete,body)
+    return engine.submit('reproduction',pid,__import__('paper_workspace').process_job,body)
 @app.post('/api/papers/{pid}/stop')
 def stop_paper(pid:str):return engine.stop_paper(pid)
 
@@ -199,17 +267,27 @@ def review_exclusions(pid:str,body:dict):
 
 @app.get('/api/papers/{pid}/derivation')
 def derivation_chain(pid:str):
-    import derivation,derivation_agent
+    import derivation,derivation_agent,process_analysis
+    from derivation_structure import missing_dependencies
     catalog.get('paper',pid)
     record=derivation.get(pid)
-    return {'record':record,'summary':derivation_agent.summary(pid),'lemmas':derivation.lemma_list(),'prereview':derivation_agent.prereview_get(pid)}
+    return {'record':record,'summary':derivation_agent.summary(pid),'lemmas':derivation.lemma_list(),'prereview':derivation_agent.prereview_get(pid),
+            'missing_dependencies':missing_dependencies(record['document']) if record else [],'analysis':process_analysis.get(pid,record)}
+
+@app.post('/api/papers/{pid}/process-analysis/run')
+def process_analysis_run(pid:str):
+    import process_agent
+    catalog.get('paper',pid)
+    return engine.submit('process_analysis',pid,process_agent.run_job)
 
 @app.get('/api/papers/{pid}/derivation/export.md')
 def derivation_export(pid:str):
     import derivation
     record=derivation.get(pid)
     if not record:raise ValueError('尚未建立推导链')
-    return Response(derivation.render_markdown(record),media_type='text/markdown; charset=utf-8',headers={'Content-Disposition':'attachment; filename="EconLab-derivation-'+pid+'.md"'})
+    import process_analysis
+    text=derivation.render_markdown(record)
+    return Response(text,media_type='text/markdown; charset=utf-8',headers={'Content-Disposition':'attachment; filename="EconLab-derivation-'+pid+'.md"'})
 
 @app.post('/api/papers/{pid}/derivation/steps/{sid}/review')
 def derivation_review(pid:str,sid:str,body:dict):
@@ -229,6 +307,12 @@ def derivation_run(pid:str,body:dict|None=None):
     body=body or {}
     if set(body)-{'restart'} or ('restart' in body and type(body['restart']) is not bool):raise ValueError('Unknown derivation option')
     return engine.submit('derivation',pid,derivation_agent.run_job,body)
+
+@app.post('/api/papers/{pid}/derivation/repair-global')
+def derivation_repair_global(pid:str):
+    import derivation_agent
+    catalog.get('paper',pid)
+    return engine.submit('derivation_global',pid,derivation_agent.global_repair_job)
 
 @app.get('/api/lemmas')
 def lemma_library():

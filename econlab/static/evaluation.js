@@ -16,10 +16,10 @@ async function renderEvaluation(p,box){
  let r;try{r=await api('/papers/'+p.id+'/evaluation')}catch(e){box.innerHTML=`<p class="notice">${esc(e.message)}</p>`;return}
  const b=r.basis,doc=b.document,ev=r.evidence||{residual:[],trace:[],conclusion:[]};
  box.innerHTML=`<section class="panel"><div class="row between"><h2>复现评分</h2><span class="muted">${esc(r.rubric.title)} · 第 ${r.rubric.version} 版 · 门槛 ${r.rubric.threshold} 分</span></div>
- <p class="muted">按《复现评价标准》评分：独立审稿 Agent（新会话，不继承撰写过程）逐个检查点给出满分 / 一半 / 零分 / 待核实，并引用材料条目作为证据；宿主核对引用、按细则计算分数。只有声明没有证据的检查点记待核实（计 0 分）。需要数值解、误差或代码一致性的检查点，只有宿主实际计算的证据才能给满分。</p>
+ <p class="muted">先确认要复现哪些问题和如何评分。审核 Agent 1 检查理论与实现过程，审核 Agent 2 检查实际结果和经济学解释。每项评分附证据与返修要求，系统按细则算分，再由研究员终审。缺少证据的项目显示“待核实”。</p>
  <p>推导闸门 ${gateText(r.gates.derivation)} · 均衡残差 ${gateText(r.gates.residuals)} · 研究员终审 ${r.signed_off?`<span class="badge good">已通过（${pts(r.signed_off.final_total)} 分）</span>`:'<span class="badge">尚未终审</span>'}</p>
- ${r.required?'<p class="muted">开放方法用于问题求解，需要：全部必验实验通过、推导闸门通过、EconLab 成果的独立审稿达标，并由研究员终审。总控在实验全部通过后会自动计算证据、打包审稿，未达标时按审稿意见定点返修推导（最多两轮）。</p>':'<p class="notice">设置中已关闭“评分达标才开放方法”，评分仅作参考。</p>'}
- <div class="actions"><button id="eval-propose">${b.revision?'重新拟定评价依据':'拟定评价依据'}</button><button class="secondary" id="eval-evidence">计算主机证据</button><button class="secondary" id="eval-snapshot">打包 EconLab 成果为提交材料</button><label class="button secondary" style="margin:0">上传外部复现报告（.docx）<input type="file" id="eval-docx" accept=".docx" hidden></label></div>
+ ${r.required?'<p class="muted">使用该论文的模型作为后续研究基础前，需要核对必做实验、推导、独立评分与终审。总控在实验完成后整理证据并发起审核，未达标时按意见返修推导（最多两轮）。</p>':'<p class="notice">设置中已关闭“评分达标才开放方法”，评分仅作参考。</p>'}
+ <div class="actions"><button id="eval-propose">${b.revision?'重新拟定评价依据':'拟定评价依据'}</button><button class="secondary" id="eval-evidence">整理实际运行证据</button><button class="secondary" id="eval-snapshot">提交当前复现成果</button><label class="button secondary" style="margin:0">上传外部复现报告（.docx）<input type="file" id="eval-docx" accept=".docx" hidden></label></div>
  <div id="eval-job"></div></section>
  <div id="eval-scorecard"></div>
  ${basisHtml(b,r.rubric)}

@@ -21,7 +21,7 @@ class CurrentEdition(unittest.TestCase):
  def tool(self):
   m=self.method();code=catalog.add_asset(self.p['id'],'author.py',b'def reference_model(x): return [x]','code');a=catalog.add_asset(self.p['id'],'input.json',b'{}','data');r=catalog.add_asset(self.p['id'],'reference.json',b'{"answer":[100.0]}','reference');t=catalog.create_tool(self.p['id'],m['id'],'Test tool',{'parameters':[{'name':'x','type':'number','min':0,'max':100,'default':100}],'asset_ids':[a['id'],r['id'],code['id']],'author_code_assets':[code['id']],'input_asset':a['id'],'reference_asset':r['id'],'validation_fields':['answer']},"def run(inputs,workspace):\n return {'answer':[inputs['x']]}\n");return catalog.review('tool',t['id'],'confirmed','Tester','Inspected fixture code',t['revision'])
  def test_three_links_duplicate_and_text(self):
-  other,dup=catalog.import_paper('same.pdf',catalog.asset_path(self.p['original_asset']).read_bytes());self.assertTrue(dup);self.assertEqual(other['id'],self.p['id']);self.assertEqual(len(self.p['methods']),1);self.assertEqual(len(self.p['tools']),1);self.assertIn('labor mobility',catalog.page(self.p['id'],1)['text'])
+  other,dup=catalog.import_paper('same.pdf',catalog.asset_path(self.p['original_asset']).read_bytes());self.assertTrue(dup);self.assertEqual(other['id'],self.p['id']);self.assertEqual(len(self.p['methods']),0);self.assertEqual(len(self.p['tools']),0);self.assertIn('labor mobility',catalog.page(self.p['id'],1)['text'])
  def test_failed_author_rerun_revokes_verified_status(self):
   t=self.tool();self.assertEqual(runner.execute(t['id'],{},True)['status'],'passed')
   with patch.object(runner.subprocess,'Popen') as proc:
