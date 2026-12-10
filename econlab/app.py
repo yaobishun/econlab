@@ -42,7 +42,7 @@ async def bad(request,error):return JSONResponse({'detail':str(error)},409 if 'c
 async def unavailable(request,error):return JSONResponse({'detail':str(error)},503)
 
 @app.get('/api/bootstrap')
-def bootstrap():return {'version':store.VERSION,'data_path':str(store.DATA),'stats':catalog.stats(),'provider':'codex','ocr':False,'model':store.get_setting('model'),'reproduction_mode':store.get_setting('reproduction_mode','automatic'),**{k:store.get_setting(k,'on') for k in GATE_SETTINGS}}
+def bootstrap():return {'version':store.VERSION,'data_path':str(store.DATA),'stats':catalog.stats(),'provider':'codex','ocr':False,'model':store.get_setting('model'),'light_model':store.get_setting('light_model'),'review_provider':store.get_setting('review_provider','codex'),'review_model':store.get_setting('review_model'),'reproduction_mode':store.get_setting('reproduction_mode','automatic'),**{k:store.get_setting(k,'on') for k in GATE_SETTINGS}}
 
 @app.get('/api/papers/{pid}/profile')
 def paper_profile(pid:str):
@@ -87,6 +87,40 @@ def login():
     result=bridge.rpc('account/login/start',{'type':'chatgpt'})
     if result.get('authUrl'):webbrowser.open(result['authUrl'])
     return result
+@app.get('/api/gemini')
+def gemini(refresh:bool=False):
+    """State of the official Antigravity CLI. EconLab never sees its credentials."""
+    import gemini_cli,review_models
+    status=gemini_cli.status(force=refresh);models=[]
+    if status['connected']:
+        try:models=gemini_cli.models()
+        except gemini_cli.GeminiError as exc:status={**status,'error':str(exc)}
+    return {**status,'models':models,'default_model':review_models.GEMINI_MODEL}
+
+@app.post('/api/gemini/login')
+def gemini_login():
+    import gemini_cli
+    gemini_cli.open_login();return {'ok':True}
+
+@app.post('/api/gemini/test')
+def gemini_test():
+    import review_models
+    return review_models.test_connection()
+
+@app.get('/api/papers/{pid}/ai-budget')
+def paper_ai_budget(pid:str):
+    import ai_budget,derivation,import_reference_calculations as drafts,process_analysis
+    catalog.get('paper',pid);record=derivation.get(pid);companion=process_analysis.get(pid,record)
+    path=drafts.bundle_for(pid) if companion and companion['current'] else None
+    return {**ai_budget.overview(pid),'drafts_available':len(drafts.fillable(record,companion,path)) if path else 0}
+
+@app.post('/api/papers/{pid}/process-analysis/import-drafts')
+def process_import_drafts(pid:str):
+    import import_reference_calculations as drafts
+    catalog.get('paper',pid);path=drafts.bundle_for(pid)
+    if not path:raise ValueError('没有与这篇论文原件对应的讲解草稿')
+    return drafts.import_bundle(pid,path,drafts_only=True)
+
 # Process-oriented replication switches (docs/evaluation-p2.md): all on by default.
 GATE_SETTINGS=('derivation_gate','derivation_prereview','process_framework','evaluation_gate','result_allow_new_model')
 @app.post('/api/settings')
@@ -96,8 +130,13 @@ def settings(body:dict):
         if mode not in ('automatic','manual'):raise ValueError('Unknown reproduction mode')
     model=body.get('model')
     if model and model not in {m['model'] for m in bridge.models()}:raise ValueError('Unknown Codex model')
+    light=body.get('light_model')
+    if light and light not in {m['model'] for m in bridge.models()}:raise ValueError('Unknown Codex model')
+    import review_models
+    reviewer=review_models.configure(body)
     with store.db() as c:
-        for key,value in [('reproduction_mode',mode),('model',model)]:
+        for key,value in reviewer.items():c.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(key,store.encode(value)))
+        for key,value in [('reproduction_mode',mode),('model',model),('light_model',light)]:
             if key in body:c.execute('INSERT OR REPLACE INTO settings VALUES(?,?)',(key,store.encode(value)))
         for key in GATE_SETTINGS:
             if key in body:

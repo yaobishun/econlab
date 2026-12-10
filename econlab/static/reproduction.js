@@ -23,7 +23,7 @@ function reproductionHtml(p){
  <div id="material-job"></div>
  <details><summary>来源与搜索、下载记录（${r.urls?.length||0}个网址）</summary>${(r.urls||[]).map(u=>`<div class="card-field"><a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a> ${badge(u.status==='acquired'?'completed':'failed')}<p>${esc(u.result?.name||u.result?.error||(u.result?.kind==='page'?'网页已取得，下载文件见后续记录':''))}</p></div>`).join('')||'<p class="muted">尚无下载记录。</p>'}
  <details><summary>处理事件与版本核对记录</summary><pre>${esc(JSON.stringify((r.events||[]).map(e=>({kind:e.kind,created:e.created,data:e.data})),null,2))}</pre></details></details>
- <p class="muted">${p.reproduction_mode==='manual'?'当前为人工审核模式，确认后由后端运行。':'当前为自动模式：Codex 检查模型、代码和清单，系统自动配置环境并在沙箱运行，后端独立验收；人工修改与审核可随时使用。'}</p></section>`;
+ <p class="muted">${p.reproduction_mode==='manual'?'当前为人工审核模式，确认后由后端运行。':'当前为自动模式：审核模型检查模型、代码和清单，系统自动配置环境并在沙箱运行，后端独立验收；人工修改与审核可随时使用。'}</p></section>`;
 }
 function wireReproduction(p){
  wireExperimentInventory(p);

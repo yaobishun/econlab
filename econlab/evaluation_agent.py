@@ -390,7 +390,7 @@ def review_prompt(pid,rubric,basis,submission):
 
 def review_two_stages(jid,pid,rubric,basis,submission,need):
     """Two independent reviewer conversations share a frozen rubric and submission."""
-    import engine,derivation_agent
+    import derivation_agent,review_models
     process_ids={'A1','A2','A3','A4','D1','D2','D3','D4','E1','C1','C2','C4'}
     result_track=rubric.get('kind')=='result' or rubric['id'].startswith('result')
     rules=REVIEWER_RULES
@@ -401,8 +401,9 @@ def review_two_stages(jid,pid,rubric,basis,submission,need):
     material=[{k:i[k] for k in ('id','kind','title','text','latex','section','host_verified') if i.get(k) not in ('',None,{},[])} for i in submission['items']]
     notes=derivation_agent.notes_by_batch(pid)
     answer={'summary':'','verdicts':[],'conclusions':[],'scope_status':[]}
-    summaries=[]
+    summaries=[];reviewers=[]
     review_session=pid+':'+store.uid()
+    record=derivation.get(pid);pages=review_models.evidence_pages(pid,[record['document']['paper_equations'],basis] if record else basis)
     for role in ('process','outcome'):
         selected=[item for item in need if (item['checkpoint_id'] in process_ids)==(role=='process')]
         if not selected:continue
@@ -421,18 +422,24 @@ def review_two_stages(jid,pid,rubric,basis,submission,need):
                 ('\n本次没有预设的待检验结论，conclusions与scope_status返回空列表。' if basis.get('mode')=='single' else '')+
                 '\n研究问题和结论：'+store.encode(basis.get('questions',[]))+
                 '\n提交材料：'+store.encode(visible)+'\n原文阅读记录：'+store.encode(notes))
-        response=engine.ask(jid,pid,prompt,REVIEW,kind='audit_'+role,session=('audit_'+role,review_session))
+        response,reviewer=review_models.ask(jid,pid,prompt,REVIEW,'audit_'+role,('audit_'+role,review_session),pages=pages);reviewers.append(reviewer)
         keys={(item['checkpoint_id'],item['scope']) for item in selected}
         answer['verdicts'].extend(item for item in response['verdicts'] if (item['checkpoint_id'],item['scope']) in keys)
         summaries.append(label+'：'+response['summary'])
         if not process:
             answer['conclusions']=response['conclusions'];answer['scope_status']=response['scope_status']
     answer['summary']='\n'.join(summaries)
+    answer.update(review_models.record(pid,' / '.join(dict.fromkeys(reviewers))))
+    if submission.get('kind')=='external':answer['author_model']='外部提交'
+    # Both halves are in: a later review starts fresh, and a rejected record cannot replay the same answer.
+    review_models.finish(pid,'audit_process','audit_outcome')
     return answer
 
 
+def reviewer_identity(answer,actor,jid):return {'actor':actor,'model':answer['reviewer_model'],'session':jid,'author_model':answer['author_model']}
+
+
 def run_review(jid,pid,options):
-    import engine
     sid=options.get('submission_id')
     sub=evaluation.submission_get(sid) if sid else None
     if not sub or sub['paper_id']!=pid:raise ValueError('请选择本论文的一份提交材料')
@@ -457,7 +464,7 @@ def run_review(jid,pid,options):
     conclusions=list({c['conclusion_id']:c for c in answer['conclusions'] if c['conclusion_id'] in claims}.values())
     status=list({x['scope']:x for x in answer['scope_status'] if x['scope'] in scopes}.values())
     review=evaluation.review_record(sid,basis,revision,verdicts,conclusions,status,
-        {'actor':'独立审稿 Agent','model':store.get_setting('model') or '','session':jid},json.dumps(answer,ensure_ascii=False))
+        reviewer_identity(answer,'独立审稿 Agent',jid),json.dumps(answer,ensure_ascii=False))
     got=evaluation.review_get(review['id'],gates=gates(pid) if sub['kind']=='internal' else None)
     return {'status':'reviewed','review_id':review['id'],'total':got['score']['total'],'stage':f"审稿完成：{got['score']['total']:.1f} 分（门槛 {got['score']['threshold']}）"}
 

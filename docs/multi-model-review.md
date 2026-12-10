@@ -131,3 +131,29 @@ estimate(record, companion, author_overhead, review_overhead, max_steps=4, budge
   Author batches cover steps without a calculation; review batches cover all steps, plus one review call per
   model whose size is `len(store.encode(model))`. `chars` = Σ(overhead + encoded material size).
 * Performance: `batches` + `estimate` on a 110-step / 160-symbol document < 2 s.
+
+## C. Integration
+
+`review_models.py` is the only entry for review turns.
+
+* Settings: `review_provider` (`codex` default, or `gemini`), `review_model` (Gemini model, empty = `gemini-4-neon-high`), `light_model` (optional cheaper Codex model for material search, code maps and report prose only).
+* `ask(jid, pid, prompt, schema, kind, session, images, pages, validate) -> (answer, label)`. Always a separate conversation. `pages` are original PDF pages added for Gemini only (24 at most); a Codex reviewer keeps its previous input.
+* No fallback. A missing, signed-out or exhausted reviewer raises `ReviewerUnavailable`: the job becomes `interrupted` with the reason, the controller `waiting_account`. A malformed answer or one rejected by the isolation audit is retried once.
+* Each validated batch is stored in `review_batches` under a key that covers the reviewer, the whole prompt, the schema and the page images. Continuing a paused review starts at the first open batch, and a repair round only re-reviews batches whose material changed. `finish()` drops the batches when the cycle ends.
+* Review records carry `author_model`, `reviewer_model` and `independent`.
+
+| Review point | Call |
+|---|---|
+| Line-by-line process review (Agent 1) | `process_agent.review` |
+| Independent pre-review | `derivation_agent.prereview` |
+| Scoring review, process and result track | `evaluation_agent.review_two_stages` |
+| Automatic method/code/scope checks | `automation.inspect` (own conversation, also with Codex) |
+
+### Isolation of the Gemini reviewer
+Measured with agy 1.5.27: `--sandbox` and `toolPermission: strict` do **not** stop reads outside the workspace; explicit `permissions.deny` rules do, also for sub-agents. `search_web` has no deny rule that we know of. So each call denies commands, writes, URLs, MCP and the application's data and source directories, and afterwards audits every tool the session used; any other successful tool call discards the answer.
+
+### Cost of line-by-line explanations
+Explanations start only after the machine checks pass. They are written up to 4 steps per call with only the symbols, equations and direct premises these steps use. `GET /api/papers/{pid}/ai-budget` returns the remaining quota and the expected calls; the page asks before starting when less than 20 % is left. Existing drafts for the same PDF (`reference_calculations/`) can be imported as unreviewed drafts without any model call.
+
+### Terms
+The Antigravity CLI is run unmodified and headless, one complete review task per run, with the account of the person using this computer. Do not share one subscription between users of a server; the server deployment keeps Codex review.

@@ -787,6 +787,8 @@ def review_record(sid, basis_doc, basis_revision, verdicts, conclusions, scope_s
         raise ValueError('basis_revision 必须是非负整数')
     _object(reviewer, 'reviewer')
     author = {k: _text(reviewer.get(k), 'reviewer.' + k) for k in ('actor', 'model', 'session')}
+    if reviewer.get('author_model'):
+        author['author_model'] = _text(reviewer['author_model'], 'reviewer.author_model')
     _text(raw, 'raw')
     with store.db() as c:
         c.execute('BEGIN IMMEDIATE')

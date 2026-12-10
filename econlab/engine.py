@@ -7,6 +7,8 @@ from provider_bridge import bridge
 POOL=ThreadPoolExecutor(max_workers=3,thread_name_prefix='econlab')
 LOCKS={};SESSION_LOCKS={};ACTIVE={};GUARD=threading.RLock()
 TURN_POLL_SECONDS=45
+# Clerical stages that may run on a cheaper model (setting light_model); never derivation, solving or review.
+LIGHT_KINDS={'material_search','reproduction_report','evaluation_code_map','result_code_map'}
 
 def obj(props):return {'type':'object','properties':props,'required':list(props),'additionalProperties':False}
 def arr(item):return {'type':'array','items':item}
@@ -39,7 +41,13 @@ def submit(kind,paper_id,fn,*args):
             stage=result.get('stage','本次步骤结束；整体进度见实验清单') if isinstance(result,dict) else '本次步骤结束'
             catalog.job_update(job['id'],status='completed',stage=stage,progress={'result':result})
         except Exception as e:
-            try:catalog.job_update(job['id'],status='failed',stage='处理未完成',error=str(e))
+            import review_models
+            paused=isinstance(e,review_models.ReviewerUnavailable)
+            try:
+                catalog.job_update(job['id'],status='interrupted' if paused else 'failed',stage='已暂停，等待审核模型恢复' if paused else '处理未完成',error=str(e))
+                if paused and paper_id:
+                    import workflow
+                    workflow.pause(paper_id,str(e))
             except ValueError:pass
     POOL.submit(work);return job
 
@@ -74,7 +82,7 @@ def ask(jid,pid,prompt,schema=None,images=None,kind='analysis',task=None,session
 def _ask(jid,pid,prompt,schema=None,images=None,kind='analysis',task=None,session=None):
     # session=(scope,scope_id) gives a turn its own conversation, e.g. an independent reviewer that must not see the authoring thread.
     gate(jid,pid);sess=catalog.session(*session) if session else catalog.session('paper_agent' if task else 'paper' if pid else 'solve',pid or jid)
-    thread=sess['thread_id'];model=store.get_setting('model')
+    thread=sess['thread_id'];model=(store.get_setting('light_model') if kind in LIGHT_KINDS else None) or store.get_setting('model')
     if thread:
         previous=catalog.messages(sess['id']);pending=previous[-1] if previous else None
         if pending and pending['role']=='user' and pending['kind']==kind and pending['text']==prompt and pending['metadata'].get('turn_id'):

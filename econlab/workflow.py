@@ -269,14 +269,22 @@ def preparation_order(jid,pid):
     return answer['experiment_ids']
 
 
+def pause(pid,reason):
+    """A stage that was running stops until the reviewer is back; a state a person must act on is left alone."""
+    s=state(pid)
+    if s.get('status') in ('planning','deriving','preparing','running','repairing','checking','downloading'):
+        s.update(status='waiting_account',stage=reason,next_action='continue',updated=store.now())
+        with store.db() as c:c.execute('INSERT OR REPLACE INTO paper_controllers VALUES(?,?,?)',(pid,store.encode(s),store.now()))
+
+
 def run(jid,pid,options=None):
     catalog.get('paper',pid)
     try:return _run(jid,pid,options)
     except Exception as exc:
-        import re
+        import re,review_models
         s=state(pid)
         if s.get('status')!='interrupted':
-            s.update(status='waiting_account' if re.search(r'quota|usage.?limit|rate.?limit|额度',str(exc),re.I) else 'blocked',stage=str(exc),next_action='continue')
+            s.update(status='waiting_account' if isinstance(exc,review_models.ReviewerUnavailable) or re.search(r'quota|usage.?limit|rate.?limit|额度',str(exc),re.I) else 'blocked',stage=str(exc),next_action='continue')
             with store.db() as c:c.execute('INSERT OR REPLACE INTO paper_controllers VALUES(?,?,?)',(pid,store.encode(s),store.now()))
             experiments.remember(pid,event={'kind':'controller_error','error':str(exc),'status':s['status']})
         raise

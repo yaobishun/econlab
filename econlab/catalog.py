@@ -70,6 +70,8 @@ def init():
     experiments.init()
     import automation
     automation.init()
+    import review_models
+    review_models.init()
     import reproduction_report
     reproduction_report.init()
     import derivation

@@ -579,7 +579,7 @@ def review(jid,pid,sid,submission_id):
     conclusions=list({c['conclusion_id']:c for c in answer['conclusions'] if c['conclusion_id'] in claims}.values())
     status=list({x['scope']:x for x in answer['scope_status'] if x['scope'] in scopes}.values())
     rv=evaluation.review_record(submission_id,basis,view['revision'],verdicts,conclusions,status,
-        {'actor':'独立审稿 Agent（结果导向）','model':store.get_setting('model') or '','session':jid},json.dumps(answer,ensure_ascii=False),basis_source='study:'+sid)
+        evaluation_agent.reviewer_identity(answer,'独立审稿 Agent（结果导向）',jid),json.dumps(answer,ensure_ascii=False),basis_source='study:'+sid)
     got=evaluation.review_get(rv['id'],gates=rs.gates(sid))
     return {'status':'reviewed','review_id':rv['id'],'total':got['score']['total'],'stage':f"结果导向审稿完成：{got['score']['total']:.1f} 分（门槛 {got['score']['threshold']}）"}
 

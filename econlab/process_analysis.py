@@ -207,14 +207,14 @@ def state_digest(pid,record=None):
     return store.digest({'source':record['digest'],'analysis':companion['document'],'contract':CONTRACT,
                          'review':{k:review.get(k) for k in ('contract','process_digest','items')}})
 
-def store_review(pid,answer,record,analysis,round_number):
+def store_review(pid,answer,record,analysis,round_number,origin=None):
     line_counts={'step:'+c['step_id']:len(c['lines']) for c in analysis['document']['calculations']}
     validate_review(answer,targets(record,analysis),line_counts)
     # Re-read both documents before publishing; a fresh source/prose edit invalidates the review.
     latest=get(pid)
     if not latest or not latest['current'] or latest['revision']!=analysis['revision']:raise ValueError('审核材料已经变化（conflict）')
     value={**answer,'contract':CONTRACT,'process_digest':fingerprint(record,analysis),'digest':record['digest'],
-           'revision':record['revision'],'analysis_revision':analysis['revision'],'created':store.now(),'round':round_number}
+           'revision':record['revision'],'analysis_revision':analysis['revision'],'created':store.now(),'round':round_number,**(origin or {})}
     store.set_setting('derivation_prereview:'+pid,value)
     return {**value,'current':True}
 

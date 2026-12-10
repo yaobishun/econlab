@@ -189,12 +189,14 @@ renderPaperTab = async function () {
   box.innerHTML = workspaceHelp('从基础假设和函数逐步推到论文公式，解释符号、上下标与关键步骤，再检查均衡条件、参数数据和实际求解。基础章节属于后续模型的来源时，应一并纳入范围。') +
    `<div class="process-outline"><span>假说与基础函数</span><span>公式与符号</span><span>均衡条件</span><span>参数与数据</span><span>基准与反事实求解</span></div>
    <div id="process-derivation"></div><section class="process-runtime"><h2>参数、数据与均衡求解任务</h2><div id="reproduction-panel"></div></section>
-   <div class="actions"><button id="start-process">继续过程复现</button><span class="muted">启动后会调用 Codex，并在运行阶段使用本机 Python 或 MATLAB。</span></div><div id="process-job"></div>`;
+   <div id="ai-budget" class="card-field"></div><div class="actions"><button id="start-process">继续过程复现</button><span class="muted">启动后会调用 Codex，并在运行阶段使用本机 Python 或 MATLAB。</span></div><div id="process-job"></div>`;
   $('#reproduction-panel').innerHTML=reproductionHtml(paper); wireReproduction(paper);
    $('#reproduction-panel').querySelectorAll('details').forEach(detail=>{const section=document.createElement('section');section.className='process-runtime-section';for(const child of [...detail.childNodes]){if(child.nodeName==='SUMMARY'){const heading=document.createElement('h4');heading.innerHTML=child.innerHTML;section.appendChild(heading)}else section.appendChild(child)}detail.replaceWith(section)});
   await renderDerivation(paper,$('#process-derivation'));
+  renderBudget(paper);
   $('#start-process').onclick=async event=>{
    event.target.disabled=true;
+   if(!await budgetAllows(paper.id)){event.target.disabled=false;return}
    try { const job=await api('/papers/'+paper.id+'/process/run',{method:'POST',body:{}});watchJob(job.id,'#process-job',()=>refreshPaper()); }
    catch(error){notify(error.message);event.target.disabled=false;}
   };
@@ -204,6 +206,15 @@ renderPaperTab = async function () {
   await renderEvaluation(paper,box);
  }
 };
+
+async function renderBudget(paper) {
+ const box=$('#ai-budget');if(!box)return;
+ box.innerHTML='<p class="muted">正在估算用量…</p>';
+ let b;try{b=await api('/papers/'+paper.id+'/ai-budget')}catch(error){if($('#ai-budget')===box)box.innerHTML=`<p class="muted">${esc(error.message)}</p>`;return}
+ if($('#ai-budget')!==box)return;
+ box.innerHTML=`<p><b>预计用量</b> ${esc(budgetText(b))}</p>${b.drafts_available?'<div class="actions"><button class="secondary" id="import-drafts">导入已有的逐式讲解草稿（${b.drafts_available} 步）</button><span class="muted">只作为待审核草稿，不调用模型；导入后仍由审核模型逐项核对。</span></div>':''}`;
+ if($('#import-drafts'))$('#import-drafts').onclick=async event=>{event.target.disabled=true;try{const r=await api('/papers/'+paper.id+'/process-analysis/import-drafts',{method:'POST',body:{}});notify('已导入 '+r.steps+' 步草稿，等待审核');refreshPaper()}catch(error){notify(error.message);event.target.disabled=false}};
+}
 
 async function openSupportingTab(name) {
  const box=$('#paper-content');

@@ -50,9 +50,9 @@ class Material(unittest.TestCase):
     def test_batches(self):
         b=pm.batches(self.r,self.m,self.ids,None)
         self.assertEqual([i for x in b for i in x],self.ids);self.assertLessEqual(max(map(len,b)),4);self.assertLess(len(b),len(self.ids)/2)
-        tight=pm.batches(self.r,self.m,self.ids,None,budget=12000);self.assertEqual([i for x in tight for i in x],self.ids);self.assertGreater(len(tight),len(b))
+        limit=min(map(self.size,b[:-1]))-1;tight=pm.batches(self.r,self.m,self.ids,None,budget=limit);self.assertEqual([i for x in tight for i in x],self.ids);self.assertGreater(len(tight),len(b))
         for x in tight:
-            if len(x)>1:self.assertLessEqual(self.size(x),12000)
+            if len(x)>1:self.assertLessEqual(self.size(x),limit)
         self.assertEqual(pm.batches(self.r,self.m,self.ids[:3],None,budget=10),[[i] for i in self.ids[:3]]);self.assertEqual(pm.batches(self.r,self.m,[],None),[])
 
     def test_estimate(self):
