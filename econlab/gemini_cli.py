@@ -535,6 +535,7 @@ def ask(
         stdout_done = threading.Event()
         text_chunks: list[str] = []
         tools: list[str] = []
+        opened: set[int] = set()
         result_box: list[dict] = []
         isolation_box: list[GeminiError] = []
         stderr_box = ['']
@@ -577,6 +578,8 @@ def ask(
                                 return
                             if tname:
                                 tools.append(tname)
+                                used = json.dumps((su.get('tool_info') or {}).get('parameters'), ensure_ascii=False)
+                                opened.update(page for page, fname, _ in parsed_images if fname in used)
                         delta = su.get('text_delta')
                         if isinstance(delta, str) and delta:
                             text_chunks.append(delta)
@@ -668,6 +671,7 @@ def ask(
             'conversation_id': str(res.get('conversation_id') or ''),
             'seconds': round(time.monotonic() - start, 3),
             'tools': tools,
+            'pages_opened': sorted(opened),
         }
     finally:
         _rmtree(ws)

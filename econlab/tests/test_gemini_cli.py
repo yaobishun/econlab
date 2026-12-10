@@ -59,6 +59,7 @@ class Cli(unittest.TestCase):
 
     def test_isolation_audit(self):
         self.assertEqual([t for t in self.call('inside',images=[{'page':3,'url':PNG}])['tools'] if t=='read_file'],['read_file']*2)
+        self.assertEqual(self.call('inside',images=[{'page':3,'url':PNG},{'page':4,'url':PNG}])['pages_opened'],[3]);self.assertEqual(self.call(images=[{'page':3,'url':PNG}])['pages_opened'],[])
         self.call('outside_failed')
         t=time.time();self.assertIn('read_file',self.fails('isolation','outside'));self.assertIn('search_web',self.fails('isolation','web'));self.assertLess(time.time()-t,20)
 

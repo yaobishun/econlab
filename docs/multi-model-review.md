@@ -84,7 +84,7 @@ One question, one process, no conversation reuse.
   outside this rule (e.g. `search_web`, a file elsewhere) ⇒ kill, `GeminiError('isolation', …)` naming
   the tool. Tool names `finish`/empty are ignored.
 * Success: the `result` event has status `SUCCESS` and `structured_output` is an object ⇒ return
-  `{"answer": structured_output, "model": model, "usage": result.usage, "conversation_id", "seconds": float, "tools": [names]}`.
+  `{"answer": structured_output, "model": model, "usage": result.usage, "conversation_id", "seconds": float, "tools": [names], "pages_opened": [page numbers of the attached images it read]}`.
   `SUCCESS` without `structured_output` ⇒ `protocol`.
 * Failure classification (case-insensitive search in `result.error`, `result.response` when status is not
   SUCCESS, and stderr): quota / rate limit / resource exhausted (also `RESOURCE_EXHAUSTED`) / 429 /
@@ -138,7 +138,7 @@ estimate(record, companion, author_overhead, review_overhead, max_steps=4, budge
 
 * Settings: `review_provider` (`codex` default, or `gemini`), `review_model` (Gemini model, empty = `gemini-4-neon-high`), `light_model` (optional cheaper Codex model for material search, code maps and report prose only).
 * `ask(jid, pid, prompt, schema, kind, session, images, pages, validate) -> (answer, label)`. Always a separate conversation. `pages` are original PDF pages added for Gemini only (24 at most); a Codex reviewer keeps its previous input.
-* No fallback. A missing, signed-out or exhausted reviewer raises `ReviewerUnavailable`: the job becomes `interrupted` with the reason, the controller `waiting_account`. A malformed answer or one rejected by the isolation audit is retried once.
+* No fallback. A missing, signed-out or exhausted reviewer raises `ReviewerUnavailable`: the job becomes `interrupted` with the reason, the controller `waiting_account`. A malformed answer, one rejected by the isolation audit, or one given without opening any of the attached original pages is retried once. The pages actually opened are stored with the reply.
 * Each validated batch is stored in `review_batches` under a key that covers the reviewer, the whole prompt, the schema and the page images. Continuing a paused review starts at the first open batch, and a repair round only re-reviews batches whose material changed. `finish()` drops the batches when the cycle ends.
 * Review records carry `author_model`, `reviewer_model` and `independent`.
 

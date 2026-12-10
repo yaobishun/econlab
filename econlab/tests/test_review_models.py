@@ -20,7 +20,7 @@ class Reviewer(unittest.TestCase):
         self.pid=catalog.import_paper('model.pdf',content)[0]['id'];self.jid=catalog.job('process_analysis',self.pid)['id']
         self.record=derivation.save(self.pid,fx.qse_chain(),0,'test','fixture')
         self.saved=analysis.save(self.pid,readable(self.record['document']),self.record['digest'],0,'test','model description')
-        self.calls=[];self.codex=patch.object(engine,'ask',side_effect=AssertionError('review must not fall back to Codex'));self.codex.start();self.addCleanup(self.codex.stop)
+        self.calls=[];self.opens=True;self.codex=patch.object(engine,'ask',side_effect=AssertionError('review must not fall back to Codex'));self.codex.start();self.addCleanup(self.codex.stop)
 
     def cleanup(self):
         store.DATA=self.previous
@@ -30,7 +30,7 @@ class Reviewer(unittest.TestCase):
         def ask(prompt,schema,images=None,model=None,check=None,on_text=None,timeout=1800,deny_roots=()):
             self.calls.append({'prompt':prompt,'images':images,'model':model,'deny':deny_roots});check();on_text('部分')
             if fail:fail(len(self.calls))
-            return {'answer':{'summary':'已逐项核对','items':[accepted(t) for t in targets_in(prompt)]},'model':model,'usage':{'total_tokens':1},'seconds':1.0,'tools':[]}
+            return {'answer':{'summary':'已逐项核对','items':[accepted(t) for t in targets_in(prompt)]},'model':model,'usage':{'total_tokens':1},'seconds':1.0,'tools':[],'pages_opened':[i['page'] for i in images or []] if self.opens else []}
         return patch.object(gemini_cli,'ask',side_effect=ask)
 
     def review(self):return process_agent.review(self.jid,self.pid,lambda *a,**k:None)
@@ -73,6 +73,13 @@ class Reviewer(unittest.TestCase):
         with self.gemini(once('login',9)),self.assertRaisesRegex(review_models.ReviewerUnavailable,'尚未登录'):ask()
         self.assertEqual(len(self.calls),1)
 
+    def test_an_answer_given_without_looking_at_the_originals_is_rejected(self):
+        self.opens=False;page=[{'page':1,'url':'data:image/png;base64,AA=='}]
+        with self.gemini(),self.assertRaisesRegex(review_models.ReviewerUnavailable,'没有按要求查看论文原页'):
+            review_models.ask(self.jid,self.pid,'本批必须覆盖的对象：[]\n完整审核材料：x',analysis.REVIEW,'process_review',('process_reviewer1','p'),images=page)
+        self.assertEqual(len(self.calls),2);self.assertTrue(self.calls[0]['prompt'].startswith('第一步'))
+        with store.db() as c:self.assertEqual(c.execute('SELECT count(*) FROM review_batches').fetchone()[0],0)
+
     def test_invalid_answers_are_never_kept(self):
         def reject(a):raise ValueError('缺项')
         with self.gemini(),self.assertRaises(ValueError):review_models.ask(self.jid,self.pid,'本批必须覆盖的对象：[]\n完整审核材料：x',analysis.REVIEW,'process_review',('process_reviewer1','x'),validate=reject)
@@ -83,7 +90,7 @@ class Reviewer(unittest.TestCase):
         # Stored references name the paper's own PDF; references into other files do not point at its pages.
         own=catalog.get('paper',self.pid)['original_asset'];self.assertEqual(review_models.evidence_pages(self.pid,{'a':[{'page':3,'quote':'q','asset_id':own},{'page':4,'quote':'q','asset_id':'x'}]}),[3])
         answer={'decision':'accept','summary':'ok','checks':['逐项核对'],'issues':[]}
-        with patch.object(gemini_cli,'ask',side_effect=lambda prompt,schema,**k:(self.calls.append(k),{'answer':answer,'model':k['model']})[1]):
+        with patch.object(gemini_cli,'ask',side_effect=lambda prompt,schema,**k:(self.calls.append(k),{'answer':answer,'model':k['model'],'pages_opened':[1]})[1]):
             r=automation.inspect(self.jid,self.pid,'method','m1','s1',packet,lambda:'s1')
         self.assertEqual([i['page'] for i in self.calls[0]['images']],[1]);self.assertEqual(r['reviewer_model'],'Gemini · gemini-4-neon-high')
         store.set_setting('review_provider','codex');seen=[]
@@ -108,7 +115,7 @@ class Reviewer(unittest.TestCase):
         def ask(prompt,schema,**k):
             calls.append(prompt);self.assertEqual([i['page'] for i in k['images']],[1])
             if len(calls)==2:raise gemini_cli.GeminiError('quota','limit')
-            return {'answer':{'summary':'审稿','verdicts':[],'conclusions':[],'scope_status':[]},'model':k['model']}
+            return {'answer':{'summary':'审稿','verdicts':[],'conclusions':[],'scope_status':[]},'model':k['model'],'pages_opened':[1]}
         with patch.object(gemini_cli,'ask',side_effect=ask):
             with self.assertRaises(review_models.ReviewerUnavailable):ea.run_review(self.jid,self.pid,{'submission_id':sub['id'],'basis':'single'})
             out=ea.run_review(self.jid,self.pid,{'submission_id':sub['id'],'basis':'single'})

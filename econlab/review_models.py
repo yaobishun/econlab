@@ -11,8 +11,9 @@ import store
 PROVIDERS={'codex':'Codex','gemini':'Gemini'}
 GEMINI_MODEL='gemini-4-neon-high'
 MAX_PAGES=24
+TIMEOUT=3600            # a full scoring review that reads the original pages was measured at 22 minutes
 KIND_ZH={'missing':'本机没有安装 Antigravity 命令行（agy）','login':'尚未登录','quota':'额度已用完','timeout':'审核超时',
-         'isolation':'审核会话访问了不允许的内容，结果已作废','protocol':'返回内容无法识别','failed':'调用失败'}
+         'isolation':'审核会话访问了不允许的内容，结果已作废','protocol':'返回内容无法识别','pages':'没有按要求查看论文原页','failed':'调用失败'}
 
 
 class ReviewerUnavailable(RuntimeError):
@@ -75,15 +76,20 @@ def _gemini(jid,pid,prompt,schema,images,kind,session):
     paper_workspace.save_live_output(jid,'')
     def show(text):
         if time.monotonic()-saved[0]>=1:saved[0]=time.monotonic();paper_workspace.save_live_output(jid,text)
+    shown=[i['page'] for i in images or []]
+    # In a long task an instruction at the end is easily skipped, so looking at the originals comes first and is checked.
+    first=(f'第一步（必须先完成）：用读文件工具逐一打开工作目录中的论文原页图像（PDF 第 {"、".join(map(str,shown))} 页，共 {len(shown)} 个文件），以原页为准核对公式转写与模型设定；宿主会检查是否真的打开。然后完成以下任务。\n\n' if shown else '')
     for attempt in range(2):
         try:
-            result=gemini_cli.ask(prompt,schema,images=images,model=chosen,check=lambda:engine.gate(jid,pid),on_text=show,deny_roots=_deny_roots());break
+            result=gemini_cli.ask(first+prompt,schema,images=images,model=chosen,check=lambda:engine.gate(jid,pid),on_text=show,timeout=TIMEOUT,deny_roots=_deny_roots())
+            if shown and not result.get('pages_opened'):raise gemini_cli.GeminiError('pages','没有打开任何一页原文图像')
+            break
         except gemini_cli.GeminiError as exc:
             # A malformed or rejected answer is worth one fresh attempt; account problems are not.
-            if attempt or exc.kind not in ('protocol','isolation'):raise ReviewerUnavailable(exc.kind,str(exc)) from exc
+            if attempt or exc.kind not in ('protocol','isolation','pages'):raise ReviewerUnavailable(exc.kind,str(exc)) from exc
     engine.gate(jid,pid)
     catalog.save_session(row['id'],None,model=result['model'])
-    catalog.message(row['id'],'assistant',store.encode(result['answer']),kind,{'provider':'gemini','model':result['model'],'usage':result.get('usage'),'seconds':result.get('seconds'),'tools':result.get('tools')})
+    catalog.message(row['id'],'assistant',store.encode(result['answer']),kind,{'provider':'gemini','model':result['model'],'usage':result.get('usage'),'seconds':result.get('seconds'),'tools':result.get('tools'),'pages_opened':result.get('pages_opened')})
     return result['answer'],label('gemini',result['model'])
 
 
